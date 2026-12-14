@@ -1,0 +1,6 @@
+# 本地工具与临时文件
+.workbuddy/
+test-ui.cjs
+*.log
+.DS_Store
+node_modules/

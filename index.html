@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="桥牌 · Bridge — 可部署于 GitHub Pages 的单人桥牌游戏，含完整叫牌、打牌、计分与本地统计" />
+  <title>桥牌 · Bridge</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d6b4e'/%3E%3Ctext x='32' y='48' font-size='44' text-anchor='middle' fill='%23e0b25a'%3E%E2%99%A0%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 顶部栏 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">♠</span>
+        <div class="brand-text"><strong>桥牌</strong><span>BRIDGE</span></div>
+      </div>
+      <div class="deal-info" id="dealInfo">
+        <span class="chip" id="boardChip">第 1 副</span>
+        <span class="chip" id="vulChip">双方无局</span>
+        <span class="chip" id="dealerChip">发牌：北</span>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="soundBtn" title="音效开关" aria-label="音效开关">🔊</button>
+        <button class="icon-btn" id="statsBtn" title="统计" aria-label="统计">📊</button>
+        <button class="icon-btn" id="rulesBtn" title="规则" aria-label="规则">❔</button>
+      </div>
+    </header>
+
+    <!-- 主牌桌 -->
+    <main class="table-wrap">
+      <div class="table" id="table">
+        <!-- 北家 -->
+        <div class="seat seat-north" id="seatN">
+          <div class="seat-meta"><span class="seat-name">北 <small id="hcpN"></small></span></div>
+          <div class="cards-row" id="handN"></div>
+        </div>
+
+        <!-- 西家 -->
+        <div class="seat seat-west" id="seatW">
+          <div class="seat-meta"><span class="seat-name">西 <small id="hcpW"></small></span></div>
+          <div class="cards-col" id="handW"></div>
+        </div>
+
+        <!-- 东家 -->
+        <div class="seat seat-east" id="seatE">
+          <div class="seat-meta"><span class="seat-name">东 <small id="hcpE"></small></span></div>
+          <div class="cards-col" id="handE"></div>
+        </div>
+
+        <!-- 中央：叫牌记录 + 当前墩 + 定约信息 -->
+        <div class="center" id="center">
+          <div class="contract-banner" id="contractBanner">
+            <span class="contract-label">定约</span><span id="contractText" class="contract-value">—</span>
+            <span class="contract-sep">·</span>
+            <span class="contract-label">庄家</span><span id="declarerText" class="contract-value">—</span>
+          </div>
+          <div class="tricks-counter">
+            <div class="trick-side" id="trickNS"><span class="ts-name">南北</span><b id="wonNS">0</b></div>
+            <div class="trick-mid"><span id="trickNo">第 1 墩</span></div>
+            <div class="trick-side" id="trickEW"><b id="wonEW">0</b><span class="ts-name">东西</span></div>
+          </div>
+          <div class="play-area" id="playArea">
+            <div class="played" data-seat="N" id="playedN"></div>
+            <div class="played" data-seat="W" id="playedW"></div>
+            <div class="played" data-seat="E" id="playedE"></div>
+            <div class="played" data-seat="S" id="playedS"></div>
+            <div class="center-logo">♠<span id="turnHint">准备发牌</span></div>
+          </div>
+          <div class="auction-panel" id="auctionPanel">
+            <div class="auction-title">叫牌过程</div>
+            <div class="auction-grid" id="auctionGrid"></div>
+          </div>
+        </div>
+
+        <!-- 南家（人类） -->
+        <div class="seat seat-south" id="seatS">
+          <div class="seat-meta"><span class="seat-name">南（你） <small id="hcpS"></small></span></div>
+          <div class="cards-row hand-human" id="handS"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 底部操作区：叫牌盒 / 提示 -->
+    <footer class="actionbar" id="actionbar">
+      <div class="bidbox" id="bidbox">
+        <div class="bid-row" id="bidRow0"></div>
+        <div class="bid-row" id="bidRow1"></div>
+        <div class="bid-row special" id="bidRowSpecial"></div>
+      </div>
+      <div class="play-hint" id="playHint">轮到你时即可出牌</div>
+    </footer>
+  </div>
+
+  <!-- 结果弹窗 -->
+  <div class="overlay" id="resultOverlay" hidden>
+    <div class="modal result-modal">
+      <div class="result-head">
+        <span class="result-icon" id="resultIcon">♠</span>
+        <div><h2 id="resultTitle">定约完成</h2><p id="resultSubtitle"></p></div>
+      </div>
+      <div class="result-score" id="resultScore"></div>
+      <div class="result-breakdown" id="resultBreakdown"></div>
+      <div class="result-actions">
+        <button class="btn ghost" id="resultStatsBtn">查看统计</button>
+        <button class="btn primary" id="nextHandBtn">下一副 ♠</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 统计弹窗 -->
+  <div class="overlay" id="statsOverlay" hidden>
+    <div class="modal stats-modal">
+      <div class="modal-head"><h2>对局统计</h2><button class="close-btn" data-close="statsOverlay">✕</button></div>
+      <div class="stats-grid" id="statsGrid"></div>
+      <div class="history-wrap">
+        <div class="history-head"><h3>历史牌局</h3><button class="btn tiny danger" id="clearBtn">清空记录</button></div>
+        <div class="history-table" id="historyTable"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 规则弹窗 -->
+  <div class="overlay" id="rulesOverlay" hidden>
+    <div class="modal rules-modal">
+      <div class="modal-head"><h2>桥牌速览</h2><button class="close-btn" data-close="rulesOverlay">✕</button></div>
+      <div class="rules-body">
+        <h3>目标</h3>
+        <p>你坐<strong>南</strong>，与北家搭档对抗东西方。每副牌 52 张均分，每人 13 张。通过叫牌确定一个「定约」——即承诺己方在某种将牌（或无将）下赢到指定墩数。</p>
+        <h3>三个阶段</h3>
+        <ol>
+          <li><strong>叫牌：</strong>从发牌者开始顺时针叫品。叫品 = 阶数(1-7) + 花色，须逐级升高。<code>Pass</code> 不叫，<code>×</code> 加倍，<code>××</code> 再加倍。连续三家 Pass 后定约成立，最后实质叫品方中首个叫出该花色者成为<strong>庄家</strong>。</li>
+          <li><strong>打牌：</strong>庄家左手首攻，庄家搭档为<strong>明手</strong>摊牌并由庄家控制。每墩四家各出一张，必须跟出领出花色（无此花色可用将牌将吃或垫牌）。领出花色中最大者赢墩；若有将牌，则最大将牌赢。赢墩者领出下一墩。</li>
+          <li><strong>计分：</strong>定约方需拿到 <code>6 + 阶数</code> 墩。完成得墩分 + 奖分，超墩另有小奖；不足则按宕墩罚分给防守方。加倍/再加倍使得失分翻倍。有局奖分更高。</li>
+        </ol>
+        <h3>花色级别</h3>
+        <p>由低到高：♣ 梅花 &lt; ♦ 方块 &lt; ♥ 红心 &lt; ♠ 黑桃 &lt; NT 无将。低级花色每墩 20 分，高级花色每墩 30 分，无将首墩 40 分、之后每墩 30 分。墩分满 100 为成局。</p>
+        <h3>大牌点（HCP）</h3>
+        <p>A = 4，K = 3，Q = 2，J = 1。全副共 40 点。联手 25 点通常可成局，33 点可望小满贯。</p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
