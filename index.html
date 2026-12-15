@@ -129,6 +129,11 @@
       <div class="modal-head"><h2>牌局回看</h2><button class="close-btn" data-close="replayOverlay" id="rpClose">✕</button></div>
       <div class="rp-summary" id="rpSummary"></div>
       <div class="rp-auction" id="rpAuction"></div>
+      <div class="rp-mode" id="rpMode">
+        <button class="rp-mode-btn active" data-mode="play" id="rpModePlay">▶ 逐手演示</button>
+        <button class="rp-mode-btn" data-mode="sheet" id="rpModeSheet">☰ 全程牌谱</button>
+      </div>
+      <div class="rp-playview" id="rpPlayView">
       <div class="rp-table">
         <div class="rp-seat rp-n"><div class="rp-label" id="rpLabelN"></div><div class="rp-hand rp-hand-row" id="rpHandN"></div></div>
         <div class="rp-seat rp-w"><div class="rp-label" id="rpLabelW"></div><div class="rp-hand rp-hand-col" id="rpHandW"></div></div>
@@ -148,13 +153,20 @@
       <div class="rp-timeline" id="rpTimeline"></div>
       <div class="rp-controls">
         <button class="btn tiny ghost" id="rpReset">⏮ 复位</button>
+        <button class="btn tiny ghost" id="rpPrevTrick">⏪ 上墩</button>
         <button class="btn tiny ghost" id="rpPrev">◀ 上一步</button>
         <button class="btn tiny primary" id="rpPlayBtn">▶ 播放</button>
         <button class="btn tiny ghost" id="rpNext">下一步 ▶</button>
+        <button class="btn tiny ghost" id="rpNextTrick">下墩 ⏩</button>
         <button class="btn tiny ghost" id="rpSpeed">1×</button>
         <span class="rp-frame" id="rpFrame"></span>
       </div>
-      <div class="rp-foot">左右方向键切换，空格播放/暂停 · 点击墩号可跳转</div>
+      <div class="rp-foot">「上墩/下墩」一次跳整墩 · 左右键逐手、空格播放 · 点墩号跳转</div>
+      </div>
+      <div class="rp-sheetview" id="rpSheetView" hidden>
+        <div class="rp-sheet-hint">整副牌 13 墩全部出牌，每行一墩，金色为赢墩</div>
+        <div class="rp-sheet" id="rpSheet"></div>
+      </div>
     </div>
   </div>
 

@@ -139,8 +139,49 @@ function renderControls() {
     : `第 ${Math.floor(st.frame / 4) + 1} / 13 墩 · 第 ${(st.frame % 4) + 1} / 4 手`;
   $('rpPrev').disabled = st.frame <= -1;
   $('rpNext').disabled = st.frame >= TOTAL_FRAMES - 1;
+  // 上墩：回到当前墩第 1 手；再按则退一墩。下墩：直接到下一墩第 1 手。
+  const curTrick = st.frame < 0 ? 0 : Math.floor(st.frame / 4);
+  $('rpPrevTrick').disabled = st.frame <= -1;
+  $('rpNextTrick').disabled = curTrick >= 12;
   $('rpPlayBtn').textContent = st.timer ? '⏸ 暂停' : '▶ 播放';
   $('rpSpeed').textContent = SPEEDS[st.speedIdx].label;
+}
+
+// 全程牌谱：13 墩每家出牌一屏看全，金色标出赢墩
+function renderSheet(record) {
+  const hist = record.trickHistory || [];
+  const trump = record.contract && record.contract.strain !== 'NT' ? record.contract.strain : null;
+  const seatOrder = ['N', 'E', 'S', 'W'];
+  const rows = hist.map((trick, i) => {
+    const win = trickLeader(trick, trump);
+    const winSide = win.seat === 'N' || win.seat === 'S' ? 'ns' : 'ew';
+    const cells = seatOrder.map(seat => {
+      const item = trick.find(x => x.seat === seat);
+      if (!item) return '<td class="rp-sc">—</td>';
+      const isWin = item.seat === win.seat;
+      const sym = SUIT_SYMBOL[item.card.suit];
+      const rk = rankLabel(item.card.rank);
+      const red = SUIT_COLOR[item.card.suit] === 'red' ? ' red' : '';
+      return `<td class="rp-sc${isWin ? ' win' : ''}"><span class="rp-sc-card${red}">${sym}${rk}</span></td>`;
+    }).join('');
+    return `<tr><td class="rp-sc-no">${i + 1}</td>${cells}
+      <td class="rp-sc-win ${winSide}">${SEAT_NAME[win.seat]}<small>${winSide === 'ns' ? '南北' : '东西'}</small></td></tr>`;
+  }).join('');
+  $('rpSheet').innerHTML = `<table class="rp-sheet-table">
+    <thead><tr><th>墩</th><th>北</th><th>东</th><th>南</th><th>西</th><th>赢家</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+}
+
+function setMode(mode) {
+  if (!st) return;
+  stopPlay();
+  st.mode = mode;
+  const playing = mode === 'play';
+  $('rpPlayView').hidden = !playing;
+  $('rpSheetView').hidden = playing;
+  $('rpModePlay').classList.toggle('active', playing);
+  $('rpModeSheet').classList.toggle('active', !playing);
+  if (!playing) renderSheet(st.record);
 }
 
 function render() {
@@ -175,8 +216,25 @@ function bindControls() {
   $('rpReset').onclick = () => { stopPlay(); st.frame = -1; render(); };
   $('rpPrev').onclick = () => { stopPlay(); if (st.frame > -1) st.frame--; render(); };
   $('rpNext').onclick = () => { stopPlay(); if (st.frame < TOTAL_FRAMES - 1) st.frame++; render(); };
+  $('rpPrevTrick').onclick = () => {
+    stopPlay();
+    // 若当前停在一墩中间，先退回本墩开头；否则退回上一墩开头
+    const cur = st.frame < 0 ? 0 : Math.floor(st.frame / 4);
+    const inMiddle = st.frame >= 0 && (st.frame % 4) !== 0;
+    const target = inMiddle ? cur : cur - 1;
+    st.frame = Math.max(-1, target * 4);
+    render();
+  };
+  $('rpNextTrick').onclick = () => {
+    stopPlay();
+    const cur = st.frame < 0 ? 0 : Math.floor(st.frame / 4);
+    st.frame = Math.min(TOTAL_FRAMES - 1, (cur + 1) * 4);
+    render();
+  };
   $('rpPlayBtn').onclick = togglePlay;
   $('rpSpeed').onclick = () => { st.speedIdx = (st.speedIdx + 1) % SPEEDS.length; renderControls(); };
+  $('rpModePlay').onclick = () => setMode('play');
+  $('rpModeSheet').onclick = () => setMode('sheet');
   document.addEventListener('keydown', e => {
     if (!st || $('replayOverlay').hidden) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); $('rpNext').click(); }
@@ -193,8 +251,12 @@ export function openReplay(record) {
     return;
   }
   stopPlay();
-  st = { record, frame: -1, timer: null, speedIdx: 0 };
+  st = { record, frame: -1, timer: null, speedIdx: 0, mode: 'play' };
   renderSummary(record);
+  $('rpPlayView').hidden = false;
+  $('rpSheetView').hidden = true;
+  $('rpModePlay').classList.add('active');
+  $('rpModeSheet').classList.remove('active');
   render();
   $('replayOverlay').hidden = false;
 }
