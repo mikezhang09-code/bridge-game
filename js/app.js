@@ -76,11 +76,14 @@ function render(state) {
     const target = el.hand[s];
     target.innerHTML = '';
 
-    if (state.phase === 'idle') { el.hcp[s].textContent = ''; return; }
+    if (state.phase === 'idle') { target.classList.remove('hand-human'); el.hcp[s].textContent = ''; return; }
 
     // 叫牌阶段只有南家可见；打牌阶段所有由人类控制的座位
     // （南家，以及庄家方是南北时的北家——庄家或明手）一律摊开
     const faceUp = state.phase === 'bidding' ? s === 'S' : engine.isHuman(s);
+    // 关键：人类可操作的座位都要有 hand-human 样式（高亮/抬起/灰化/手型）。
+    // 北家做庄或当明手时同样由玩家出牌，若缺少此类，可出牌不高亮，看起来像"点不动"。
+    target.classList.toggle('hand-human', faceUp);
 
     hand.forEach(card => {
       let playable = false, dim = false;
@@ -154,7 +157,14 @@ function renderActionbar(state) {
     buildBidbox(myTurn);
   } else if (state.phase === 'playing') {
     el.bidbox.hidden = true;
-    el.playHint.textContent = myTurn ? '轮到你出牌 · 点击高亮的牌' : `等待 ${SEAT_NAME[state.turn]} 出牌…`;
+    if (myTurn) {
+      // 轮到北家（明手或庄家）出牌时明确指出，避免玩家盯着自己的南家牌误以为点不动
+      el.playHint.textContent = state.turn === 'S'
+        ? '轮到你出牌 · 点击高亮的牌'
+        : `轮到你出牌 · 点击北家（明手）高亮的牌`;
+    } else {
+      el.playHint.textContent = `等待 ${SEAT_NAME[state.turn]} 出牌…`;
+    }
   } else {
     el.bidbox.hidden = true;
     el.playHint.textContent = state.phase === 'finished' ? '本副结束' : '点击开始叫牌';
