@@ -23,9 +23,16 @@ python3 -m http.server 8000
 # 浏览器访问 http://localhost:8000
 ```
 
+## 在线体验
+
+本项目已部署到 GitHub Pages：
+
+- **游戏**：https://mikezhang09-code.github.io/bridge-game/
+- **打法说明书**：https://mikezhang09-code.github.io/bridge-game/guide.html
+
 ## 部署到 GitHub Pages
 
-1. 将本目录内容推送到某个仓库（例如 `yourname/bridge-game`）。
+（如需部署到你自己的仓库）
 2. 进入仓库 **Settings → Pages**。
 3. Source 选择 **Deploy from a branch**，Branch 选 `main`，目录选 `/(root)`，保存。
 4. 等待部署完成，访问 `https://yourname.github.io/bridge-game/`。
