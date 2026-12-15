@@ -52,7 +52,7 @@ body {
 .icon-btn {
   width: 34px; height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,.16);
   background: rgba(0,0,0,.22); color: #f0e6d2; font-size: 16px; cursor: pointer;
-  display: grid; place-items: center; transition: .15s;
+  display: grid; place-items: center; transition: .15s; text-decoration: none;
 }
 .icon-btn:hover { background: rgba(0,0,0,.4); transform: translateY(-1px); }
 .icon-btn.off { opacity: .45; }

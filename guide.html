@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="桥牌打法说明书 —— 从牌力评估、叫牌、做庄、防守到计分的系统打法与最佳实践" />
+  <title>桥牌打法说明书 · Bridge Guide</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230d6b4e'/%3E%3Ctext x='32' y='48' font-size='44' text-anchor='middle' fill='%23e0b25a'%3E%E2%99%A0%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/guide.css" />
+</head>
+<body>
+  <!-- 顶部栏 -->
+  <header class="g-topbar">
+    <div class="g-brand">
+      <span class="brand-mark">♠</span>
+      <div class="brand-text"><strong>桥牌打法说明书</strong><span>BRIDGE PLAYING GUIDE</span></div>
+    </div>
+    <div class="g-top-actions">
+      <a class="g-btn ghost" href="index.html">← 返回牌桌</a>
+    </div>
+  </header>
+
+  <div class="g-layout">
+    <!-- 侧边目录 -->
+    <nav class="g-toc" id="toc">
+      <div class="toc-title">目录</div>
+      <a href="#start" class="toc-link active">0 · 入门速览</a>
+      <a href="#strength" class="toc-link">1 · 牌力评估</a>
+      <a href="#bidding" class="toc-link">2 · 叫牌打法</a>
+      <a href="#declarer" class="toc-link">3 · 做庄打法</a>
+      <a href="#defense" class="toc-link">4 · 防守打法</a>
+      <a href="#scoring" class="toc-link">5 · 计分速查</a>
+      <a href="#practices" class="toc-link">6 · 最佳实践清单</a>
+      <a href="#mistakes" class="toc-link">7 · 常见错误</a>
+      <a href="#glossary" class="toc-link">8 · 术语表</a>
+      <div class="toc-foot">边打边查 · 逐步精进</div>
+    </nav>
+
+    <!-- 正文 -->
+    <main class="g-content">
+      <div class="g-hero">
+        <h1>把每一副牌，打得有章法</h1>
+        <p>桥牌的魅力在于「信息不完全下的决策」。这份说明书把打法拆成可执行的步骤与清单：叫牌决定去哪里，做庄与防守决定能不能到。先掌握清单，再追求技巧。</p>
+        <div class="hero-chips">
+          <span>12 步做庄计划</span><span>首攻速查</span><span>计分表</span><span>实战清单</span>
+        </div>
+      </div>
+
+      <!-- 0 入门速览 -->
+      <section id="start" class="g-section">
+        <h2><span class="sec-num">0</span> 入门速览</h2>
+        <p>一局桥牌分三步：<strong>叫牌 → 打牌 → 计分</strong>。四个人两两组对，你与北家搭档（南北）对抗东西方。每副 52 张牌均分，每人 13 张。</p>
+        <div class="flow">
+          <div class="flow-step"><span class="fs-ico">🗣️</span><b>叫牌</b><small>竞争定约：阶数 + 花色，逐级升高。连续三家 Pass 后锁定，首个叫出该花色的一方成员成为庄家。</small></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step"><span class="fs-ico">🃏</span><b>打牌</b><small>庄家左手首攻，明手摊牌由庄家代打。13 墩，每墩跟出领出花色，最大将牌或最大同花色赢墩。</small></div>
+          <div class="flow-arrow">→</div>
+          <div class="flow-step"><span class="fs-ico">📋</span><b>计分</b><small>庄家需拿 6 + 阶数 墩。完成得墩分加奖分，宕墩则防守方罚分。加倍、局况都会放大得失。</small></div>
+        </div>
+        <div class="callout tip">
+          <b>核心目标</b>：让定约落在<strong>你能做成的最高阶</strong>上。叫低了浪费，叫高了被罚——叫牌的价值就在于此。
+        </div>
+        <p class="muted">游戏内点击右上角 ❔ 可看完整规则；本页专注「怎么打」。</p>
+      </section>
+
+      <!-- 1 牌力评估 -->
+      <section id="strength" class="g-section">
+        <h2><span class="sec-num">1</span> 牌力评估</h2>
+        <p>叫牌的第一步是给手牌「估值」。桥牌用<strong>大牌点（HCP）</strong>打底，再用<strong>牌型</strong>修正。</p>
+
+        <h3>1.1 大牌点 HCP</h3>
+        <div class="hcp-row">
+          <div class="hcp-card"><b>A</b><span>4 点</span></div>
+          <div class="hcp-card"><b>K</b><span>3 点</span></div>
+          <div class="hcp-card"><b>Q</b><span>2 点</span></div>
+          <div class="hcp-card"><b>J</b><span>1 点</span></div>
+        </div>
+        <p>全副共 40 点，平均每家 10 点。经验门槛：</p>
+        <table class="g-table">
+          <tr><th>联手（你和同伴）点数</th><th>典型目标</th></tr>
+          <tr><td>20–24 点</td><td>部分定约（不成局）</td></tr>
+          <tr><td>25–26 点</td><td>成局（3NT / 4♥ / 4♠）</td></tr>
+          <tr><td>29–32 点</td><td>成局有余，试探满贯</td></tr>
+          <tr><td>33+ 点</td><td>小满贯（12 墩）</td></tr>
+          <tr><td>37+ 点</td><td>大满贯（13 墩）</td></tr>
+        </table>
+
+        <h3>1.2 牌型点（有将配合时）</h3>
+        <p>当你们找到将牌配合（同一花色合计 8 张以上），短套能用来将吃，价值上升：</p>
+        <table class="g-table">
+          <tr><th>牌型</th><th>加值</th><th>说明</th></tr>
+          <tr><td>缺门（0 张）</td><td>+3</td><td>可将吃三墩</td></tr>
+          <tr><td>单张（1 张）</td><td>+2</td><td>可将吃两墩</td></tr>
+          <tr><td>双张（2 张）</td><td>+1</td><td>可将吃一墩</td></tr>
+        </table>
+        <div class="callout key">
+          <b>总墩数定律（简化）</b>：双方在某花色的将牌张数之和，约等于双方能拿到的墩数之和。若你们有 9 张将牌、对方 4 张，合计约 13 墩——你大概能拿到 9 墩。这是判断该叫多高的实用尺子。
+        </div>
+      </section>
+
+      <!-- 2 叫牌打法 -->
+      <section id="bidding" class="g-section">
+        <h2><span class="sec-num">2</span> 叫牌打法</h2>
+        <p>叫品级别由低到高：<span class="suit-line"><b class="c">♣</b> &lt; <b class="d">♦</b> &lt; <b class="h">♥</b> &lt; <b class="s">♠</b> &lt; <b>NT</b></span>。叫品必须比前一个更高（先比阶数，同阶比花色）。</p>
+
+        <h3>2.1 开叫（你第一家叫）</h3>
+        <ul class="g-list">
+          <li><b>12 点以上</b>才开叫；不足则 Pass。</li>
+          <li>有 5 张以上长套，优先叫 <code>1阶该花色</code>；两套等长时先叫较高级花色。</li>
+          <li>均型（没有长套）且 15–17 点，叫 <code>1NT</code>——这是最明确的牌力与牌型描述。</li>
+          <li>强牌（20+ 点）可跳叫到 2 阶或更高，向同伴示强。</li>
+        </ul>
+
+        <h3>2.2 应叫（同伴已开叫）</h3>
+        <ul class="g-list">
+          <li><b>6 点以下</b>：除非能给将牌配合，否则 Pass。</li>
+          <li><b>6–10 点</b>：加叫同伴花色到 2 阶，或叫 1NT，表示「我有支持但牌力有限」。</li>
+          <li><b>11–12 点</b>：跳叫到 3 阶，邀请同伴成局。</li>
+          <li><b>13+ 点</b>：直接叫成局（3NT / 4♥ / 4♠）或扣叫试探满贯。</li>
+        </ul>
+
+        <h3>2.3 成局与满贯</h3>
+        <div class="contract-grid">
+          <div class="cg"><b>3NT</b><span>9 墩成局</span><small>无将首墩 40 分 + 2×30 = 100</small></div>
+          <div class="cg"><b>4♥ / 4♠</b><span>10 墩成局</span><small>高级花色 4×30 = 120</small></div>
+          <div class="cg"><b>5♣ / 5♦</b><span>11 墩成局</span><small>低级花色 5×20 = 100</small></div>
+          <div class="cg"><b>6 阶 / 7 阶</b><span>满贯</span><small>12 / 13 墩，奖分极高</small></div>
+        </div>
+        <div class="callout warn">
+          <b>别贪满贯</b>：满贯需要几乎每一张关键牌都到位。联手不足 33 点、或缺少两张以上 A，通常不吃这口。宕掉满贯的罚分远超过成局收益。
+        </div>
+
+        <h3>2.4 加倍 × 与再加倍 ××</h3>
+        <ul class="g-list">
+          <li>你确信能击败<strong>对方</strong>的定约时，叫 <code>×</code>：宕墩罚分翻倍，但他们做成则你的失分也翻倍。</li>
+          <li>自己的定约被对方加倍、而你确信能做成的，叫 <code>××</code>：得分再翻一倍。</li>
+          <li>加倍是双刃剑——只在「罚分大于他们成局分」且你有明确把握时使用。</li>
+        </ul>
+        <div class="callout note">
+          <b>关于本游戏的 AI</b>：机器人采用基于大牌点的简化自然叫牌（牌力越高叫得越高，偏好长套与无将），不含复杂约定叫。你可以用上面这套标准思路跟它们配合与竞争。
+        </div>
+      </section>
+
+      <!-- 3 做庄打法 -->
+      <section id="declarer" class="g-section">
+        <h2><span class="sec-num">3</span> 做庄打法</h2>
+        <p>庄家同时控制明暗两手，信息最多、责任最大。首攻落桌后，<strong>先别急着出牌</strong>——按下面的计划走一遍。</p>
+
+        <h3>3.1 做庄计划（首攻后按顺序问自己）</h3>
+        <ol class="g-steps">
+          <li><b>数赢墩</b>：明暗两手合起来，确定能拿几墩（A、建立好的长套）。</li>
+          <li><b>数输墩</b>：注定要丢几墩（对方的大牌）。目标是把输墩压到定约允许的数量以内。</li>
+          <li><b>找额外赢墩</b>：能否飞牌？能否将吃短套？能否树立长套？</li>
+          <li><b>查进手张</b>：要让哪只手出牌？两边的进出是否够用？别提前浪费关键进手。</li>
+          <li><b>看危险对手</b>：谁威胁要赢墩？想办法不让他上手。</li>
+          <li><b>规划出牌顺序</b>：先处理「通道」问题（进手、保留飞牌位置），再兑现赢墩。</li>
+        </ol>
+
+        <h3>3.2 核心技巧</h3>
+        <div class="tech-grid">
+          <div class="tech">
+            <b>飞牌 Finesse</b>
+            <p>当大牌分在你和对手手上时，让<strong>有利一侧先出牌</strong>，用次级大牌「飞」过对手。例如你持 A Q，对手持 K：从能出 A Q 的这手引牌，若 K 在安全的后面，Q 就能偷到一墩。</p>
+          </div>
+          <div class="tech">
+            <b>将吃 Ruff</b>
+            <p>某花色打光后用将牌吃掉对手的赢墩。明暗两手短套互补时，可<strong>交叉将吃</strong>，把双方短套都变成赢墩——但要小心将牌被超吃。</p>
+          </div>
+          <div class="tech">
+            <b>树立长套</b>
+            <p>逼出对手在该花色的大牌，让你剩下的长牌成为赢墩。前提是有足够进手张反复引这个花色。</p>
+          </div>
+          <div class="tech">
+            <b>进手张管理</b>
+            <p>进手张＝能让某只手获得出牌权的小牌或大牌。先动「进手紧张」的那一边，把宝贵的进手留到关键时刻。</p>
+          </div>
+          <div class="tech">
+            <b>安全打法</b>
+            <p>定约已经稳时，出牌先防最坏分布，宁可少超墩也要保住定约。例如有 9 张配合时先飞，防止单张 K 被将吃。</p>
+          </div>
+          <div class="tech">
+            <b>终局打法 Endplay</b>
+            <p>残局时逼对手出牌，让他不得不送你一墩（投入）。先把他的安全脱手牌清掉，再扔给他一张，逼他领出对你有利的花色。</p>
+          </div>
+        </div>
+        <div class="callout key">
+          <b>一条黄金律</b>：飞牌成功率约 50%，将吃和树立长套是「确定性」收益。若时间允许，优先做确定的事，把飞牌留到最后——输了飞牌你还有机会，赢了自己就多了条路。
+        </div>
+      </section>
+
+      <!-- 4 防守打法 -->
+      <section id="defense" class="g-section">
+        <h2><span class="sec-num">4</span> 防守打法</h2>
+        <p>防守只有两张牌的信息（你和明手），难度更高。好防守的关键是<strong>首攻选对、信号说清、别送墩</strong>。</p>
+
+        <h3>4.1 首攻速查</h3>
+        <table class="g-table">
+          <tr><th>定约类型</th><th>推荐首攻</th><th>理由</th></tr>
+          <tr><td>无将 NT</td><td>最长最强花色的第 4 大牌</td><td>建立长套，逼出大牌</td></tr>
+          <tr><td>有将 · 对方定约</td><td>连张大牌顶端（如 KQJ）或长套第 4 大</td><td>抢先兑现赢墩</td></tr>
+          <tr><td>你方将牌配合强</td><td>可考虑攻将牌</td><td>削弱对方将吃能力</td></tr>
+          <tr><td>手上有短套 + 将牌</td><td>攻单张/缺门</td><td>争取将吃</td></tr>
+        </table>
+        <div class="callout tip">
+          <b>十一律（Rule of 11）</b>：若你攻第 4 大牌，用 <code>11 − 牌面点数</code> 得到「其余三家手中比你大的牌数」。同伴据此能判断这墩谁能赢、要不要跟大牌。
+        </div>
+
+        <h3>4.2 跟牌与信号</h3>
+        <ul class="g-list">
+          <li><b>鼓励信号</b>：跟出偏大的牌，表示「我喜欢这个花色，继续攻」。</li>
+          <li><b>不鼓励信号</b>：跟最小的牌，表示「别再攻这个花色」。</li>
+          <li><b>张数信号</b>：先大后小＝偶数张，先小后大＝奇数张（与同伴约定）。</li>
+          <li><b>第三家</b>（同伴之后出牌）：若同伴没赢，用最小的牌过；能赢且有把握时才上大牌。</li>
+          <li><b>第四家</b>：同伴已赢就垫小牌；对方要赢才考虑盖大牌。</li>
+        </ul>
+
+        <h3>4.3 垫牌原则</h3>
+        <p>无法跟花色时，丢掉<strong>最没用</strong>的牌：没有大牌、没有长度、对方也不打的花色。别扔掉潜在的赢墩或进手张。</p>
+      </section>
+
+      <!-- 5 计分速查 -->
+      <section id="scoring" class="g-section">
+        <h2><span class="sec-num">5</span> 计分速查</h2>
+        <p>采用复式桥牌计分。分数永远记在「得分方」名下：定约方完成记定约方，宕墩记防守方。</p>
+
+        <h3>5.1 完成定约 = 墩分 + 奖分</h3>
+        <table class="g-table">
+          <tr><th>花色</th><th>每墩分</th><th>3 阶</th><th>4 阶</th></tr>
+          <tr><td>♣ / ♦（低级）</td><td>20</td><td>60</td><td>80</td></tr>
+          <tr><td>♥ / ♠（高级）</td><td>30</td><td>90</td><td>120 成局</td></tr>
+          <tr><td>NT（无将）</td><td>首墩 40，之后 30</td><td>100 成局</td><td>130</td></tr>
+        </table>
+        <table class="g-table">
+          <tr><th>奖分</th><th>无局</th><th>有局</th></tr>
+          <tr><td>未成局</td><td>50</td><td>50</td></tr>
+          <tr><td>成局</td><td>300</td><td>500</td></tr>
+          <tr><td>小满贯（6 阶）</td><td>500</td><td>750</td></tr>
+          <tr><td>大满贯（7 阶）</td><td>1000</td><td>1500</td></tr>
+        </table>
+        <p class="muted">加倍 × 使墩分与超墩分翻倍，完成另加 50；再加倍 ×× 翻四倍，完成另加 100。超墩按每墩原墩分计（加倍时无局 100 / 有局 200 每墩）。</p>
+
+        <h3>5.2 宕墩罚分（记给防守方）</h3>
+        <table class="g-table">
+          <tr><th>宕墩</th><th>无局未加倍</th><th>无局加倍</th><th>有局未加倍</th><th>有局加倍</th></tr>
+          <tr><td>宕 1</td><td>50</td><td>100</td><td>100</td><td>200</td></tr>
+          <tr><td>宕 2</td><td>100</td><td>300</td><td>200</td><td>500</td></tr>
+          <tr><td>宕 3</td><td>150</td><td>500</td><td>300</td><td>800</td></tr>
+        </table>
+        <div class="callout warn">
+          <b>局况很关键</b>：有局时成局奖 500、宕墩罚分也翻倍。有局又加倍时，一个宕墩就是 200——这就是为什么「有局别乱加倍」。
+        </div>
+      </section>
+
+      <!-- 6 最佳实践 -->
+      <section id="practices" class="g-section">
+        <h2><span class="sec-num">6</span> 最佳实践清单</h2>
+        <p>把下面这些变成习惯，水平会稳定提升。每一条都可直接照做。</p>
+
+        <div class="practice-block">
+          <h3>🗣️ 叫牌时</h3>
+          <label><input type="checkbox" /> 先数 HCP，再数牌型，最后决定叫品——不凭感觉。</label>
+          <label><input type="checkbox" /> 有 8 张以上配合就优先叫这个花色，别死守无将。</label>
+          <label><input type="checkbox" /> 均型 15–17 点想 1NT，让同伴一眼看清你的牌。</label>
+          <label><input type="checkbox" /> 联手点数不够就停在部分定约，够 25 点再冲成局。</label>
+          <label><input type="checkbox" /> 加倍只用于「有把握击败对方」时；有局加倍尤其谨慎。</label>
+        </div>
+
+        <div class="practice-block">
+          <h3>🃏 做庄时</h3>
+          <label><input type="checkbox" /> 首攻后先做 6 步计划，再打第一张牌。</label>
+          <label><input type="checkbox" /> 先数清赢墩与输墩，明确「必须丢几墩」。</label>
+          <label><input type="checkbox" /> 保留进手张，先动进手紧张的那只手。</label>
+          <label><input type="checkbox" /> 优先确定收益（将吃、长套），飞牌放到后面。</label>
+          <label><input type="checkbox" /> 兑现赢墩前先清掉对方的将牌或威胁花色。</label>
+          <label><input type="checkbox" /> 定约已稳就走安全路线，不为超墩冒宕约的险。</label>
+        </div>
+
+        <div class="practice-block">
+          <h3>🛡️ 防守时</h3>
+          <label><input type="checkbox" /> 首攻前对照速查表，明确这一攻想达到什么目的。</label>
+          <label><input type="checkbox" /> 给同伴清晰的信号，鼓励就大、不鼓励就小。</label>
+          <label><input type="checkbox" /> 第三家别自动上大牌，先算这一墩值不值得争。</label>
+          <label><input type="checkbox" /> 垫牌丢「废牌」，不扔潜在赢墩与进手。</label>
+          <label><input type="checkbox" /> 记住已经出过的大牌，推断剩余大牌在哪家。</label>
+        </div>
+
+        <div class="practice-block">
+          <h3>🧠 心态与复盘</h3>
+          <label><input type="checkbox" /> 每副结束后看结果明细，想清楚「哪一步导致了成败」。</label>
+          <label><input type="checkbox" /> 把失误归为「判断」还是「执行」，针对性改进。</label>
+          <label><input type="checkbox" /> 用统计页追踪完成率，观察自己是在叫牌还是打牌上失分。</label>
+        </div>
+      </section>
+
+      <!-- 7 常见错误 -->
+      <section id="mistakes" class="g-section">
+        <h2><span class="sec-num">7</span> 常见错误</h2>
+        <div class="mistake-list">
+          <div class="mistake"><span class="m-bad">✗</span><div><b>叫得过高</b><p>只看自己手牌强，忽略同伴可能很弱。联手点数才是依据。</p></div></div>
+          <div class="mistake"><span class="m-bad">✗</span><div><b>首轮就兑现大牌</b><p>没规划进手与顺序，A 用光了后面的长套却取不出来。</p></div></div>
+          <div class="mistake"><span class="m-bad">✗</span><div><b>浪费进手张</b><p>用关键小牌去赢无关紧要的一墩，结果需要的那手进不去。</p></div></div>
+          <div class="mistake"><span class="m-bad">✗</span><div><b>盲目飞牌</b><p>有确定的将吃/长套可用却去赌 50% 的飞牌，输掉定约。</p></div></div>
+          <div class="mistake"><span class="m-bad">✗</span><div><b>防守不打信号</b><p>跟牌随意，同伴无法判断你的牌力与长短，错失联手赢墩。</p></div></div>
+          <div class="mistake"><span class="m-bad">✗</span><div><b>有局乱加倍</b><p>罚分看似诱人，一旦对方做成，成局分翻倍，损失远超收益。</p></div></div>
+        </div>
+      </section>
+
+      <!-- 8 术语表 -->
+      <section id="glossary" class="g-section">
+        <h2><span class="sec-num">8</span> 术语表</h2>
+        <div class="glossary">
+          <div><b>庄家 Declarer</b><span>定约方中首个叫出最终花色者，主打并控制明暗两手。</span></div>
+          <div><b>明手 Dummy</b><span>庄家的搭档，首攻后摊牌，由庄家代为出牌。</span></div>
+          <div><b>将牌 Trump</b><span>定约指定的花色，任何将牌都能压过非将牌。</span></div>
+          <div><b>墩 Trick</b><span>四家各出一张为一墩；赢墩者领出下一墩。</span></div>
+          <div><b>HCP</b><span>大牌点，A/K/Q/J 分别计 4/3/2/1。</span></div>
+          <div><b>配合 Fit</b><span>搭档在同一花色持有较多张数（通常 8 张以上）。</span></div>
+          <div><b>进手 Entry</b><span>让某只手取得出牌权的牌。</span></div>
+          <div><b>飞牌 Finesse</b><span>利用大牌位置、从有利一侧引牌偷取赢墩的技巧。</span></div>
+          <div><b>局况 Vulnerability</b><span>有局时成局奖分与宕墩罚分都更高。</span></div>
+          <div><b>满贯 Slam</b><span>6 阶（12 墩）小满贯，7 阶（13 墩）大满贯。</span></div>
+        </div>
+      </section>
+
+      <footer class="g-footer">
+        <p>桥牌打法说明书 · 与「桥牌 · Bridge」游戏配套</p>
+        <a class="g-btn primary" href="index.html">回到牌桌，实战一把 ♠</a>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    // 目录高亮：滚动时高亮当前章节
+    const links = [...document.querySelectorAll('.toc-link')];
+    const sections = links.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+    const toc = document.getElementById('toc');
+    function onScroll() {
+      let cur = sections[0];
+      const line = 140; // 视口顶部往下一点的判定线
+      for (const s of sections) {
+        // getBoundingClientRect().top 是相对视口的位置，与滚动位置无关
+        if (s.getBoundingClientRect().top <= line) cur = s;
+      }
+      links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + cur.id));
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    // 移动端目录可横向滚动，点击后自动把当前项移到可视区
+    links.forEach(a => a.addEventListener('click', () => {
+      const r = a.getBoundingClientRect();
+      if (r.left < 8 || r.right > window.innerWidth - 8) {
+        a.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
+    }));
+  </script>
+</body>
+</html>
