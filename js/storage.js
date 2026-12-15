@@ -32,6 +32,7 @@ export function saveResult(result) {
     defenderScore: result.defenderScore,
     vul: result.vul,
     humanSide: 'NS',                    // 人类固定坐南，属南北方
+    imp: typeof result.imp === 'number' ? result.imp : null,
     breakdown: result.breakdown,
     // 回看所需完整快照（旧记录没有这些字段，回看时会优雅降级）
     dealer: result.dealer,
@@ -54,13 +55,13 @@ export function computeStats(list) {
   const total = list.length;
   if (!total) {
     return { total: 0, played: 0, winRate: 0, madeRate: 0, avgScore: 0,
-      totalScore: 0, best: 0, games: 0, slams: 0, asDeclarer: 0, asDefender: 0, recent: [] };
+      totalScore: 0, totalImp: 0, best: 0, games: 0, slams: 0, asDeclarer: 0, asDefender: 0, recent: [] };
   }
 
   let played = 0;        // 有定约的副数（全部都有）
   let humanWins = 0;     // 人类方（南北）本副净得分 > 0
   let humanMade = 0, humanDeclare = 0;
-  let totalScore = 0, best = 0, games = 0, slams = 0;
+  let totalScore = 0, totalImp = 0, best = 0, games = 0, slams = 0;
   let asDeclarer = 0, asDefender = 0;
 
   list.forEach(r => {
@@ -68,6 +69,7 @@ export function computeStats(list) {
     const humanIsDeclarer = r.contract && r.contract.side === 'NS';
     const humanGain = humanIsDeclarer ? r.declarerScore : r.defenderScore;
     totalScore += humanGain;
+    if (typeof r.imp === 'number') totalImp += r.imp;
     if (humanGain > best) best = humanGain;
     if (humanGain > 0) humanWins++;
 
@@ -78,9 +80,11 @@ export function computeStats(list) {
     } else {
       asDefender++;
     }
-    if (r.made && r.contract && r.contract.level >= 4) {
-      // 成局：有将 4 阶以上，无将 3 阶以上
-      const g = r.contract.strain === 'NT' ? r.contract.level >= 3 : r.contract.level >= 4;
+    if (r.made && r.contract) {
+      // 成局：无将 3 阶以上，高花 4 阶以上，低花 5 阶以上
+      const lv = r.contract.level;
+      const st = r.contract.strain;
+      const g = st === 'NT' ? lv >= 3 : (st === 'H' || st === 'S') ? lv >= 4 : lv >= 5;
       if (g) games++;
     }
     if (r.made && r.contract && r.contract.level >= 6) slams++;
@@ -93,6 +97,7 @@ export function computeStats(list) {
     madeRate: humanDeclare ? Math.round((humanMade / humanDeclare) * 100) : 0,
     avgScore: Math.round(totalScore / played),
     totalScore,
+    totalImp,
     best,
     games,
     slams,

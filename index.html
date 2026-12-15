@@ -22,6 +22,8 @@
         <span class="chip" id="dealerChip">发牌：北</span>
       </div>
       <div class="top-actions">
+        <button class="icon-btn" id="newDealBtn" title="重新发牌" aria-label="重新发牌">🔀</button>
+        <button class="icon-btn speed-btn" id="speedBtn" title="AI 速度：标准" aria-label="AI 速度">1×</button>
         <button class="icon-btn" id="soundBtn" title="音效开关" aria-label="音效开关">🔊</button>
         <button class="icon-btn" id="statsBtn" title="统计" aria-label="统计">📊</button>
         <button class="icon-btn" id="rulesBtn" title="规则" aria-label="规则">❔</button>
@@ -59,9 +61,13 @@
           </div>
           <div class="tricks-counter">
             <div class="trick-side" id="trickNS"><span class="ts-name">南北</span><b id="wonNS">0</b></div>
-            <div class="trick-mid"><span id="trickNo">第 1 墩</span></div>
+            <div class="trick-mid">
+              <span id="trickNo">第 1 墩</span>
+              <button class="mini-pill" id="lastTrickBtn" hidden title="查看上一墩">上一墩</button>
+            </div>
             <div class="trick-side" id="trickEW"><b id="wonEW">0</b><span class="ts-name">东西</span></div>
           </div>
+          <div class="last-trick-pop" id="lastTrickPop" hidden></div>
           <div class="play-area" id="playArea">
             <div class="played" data-seat="N" id="playedN"></div>
             <div class="played" data-seat="W" id="playedW"></div>
@@ -90,7 +96,11 @@
         <div class="bid-row" id="bidRow1"></div>
         <div class="bid-row special" id="bidRowSpecial"></div>
       </div>
-      <div class="play-hint" id="playHint">轮到你时即可出牌</div>
+      <div class="play-controls">
+        <div class="play-hint" id="playHint">轮到你时即可出牌</div>
+        <button class="btn tiny ghost hint-btn" id="bidHintBtn" hidden>💡 叫牌建议</button>
+        <button class="btn tiny primary claim-btn" id="claimBtn" hidden>✓ 摊牌稳赢</button>
+      </div>
     </footer>
   </div>
 

@@ -414,6 +414,44 @@ body {
 .rp-controls .btn.primary:hover { background: var(--felt-light); }
 .rp-foot { text-align: center; font-size: 10px; color: #8a7f6c; margin-top: 8px; }
 
+/* ---------- 新增交互控件与固定叫牌列头 ---------- */
+.speed-btn { font-size: 12px; font-weight: 700; width: auto; min-width: 34px; padding: 0 7px; }
+.call.auction-head {
+  font-size: 10px; font-weight: 700; color: #b9ad97;
+  border-bottom: 1px solid rgba(255,255,255,.12);
+  border-radius: 0; padding-bottom: 3px; margin-bottom: 2px;
+}
+.call.empty { opacity: .25; }
+.trick-mid { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.mini-pill {
+  font-size: 10px; padding: 1px 7px; border-radius: 10px;
+  border: 1px solid rgba(224,178,90,.45); background: rgba(0,0,0,.35);
+  color: var(--gold); cursor: pointer; transition: .15s;
+}
+.mini-pill:hover { background: rgba(224,178,90,.2); }
+.last-trick-pop {
+  position: absolute; top: 56px; z-index: 15;
+  display: flex; gap: 8px; align-items: center;
+  background: rgba(14, 34, 24, .95); border: 1px solid var(--gold);
+  border-radius: 10px; padding: 6px 10px; box-shadow: 0 8px 20px rgba(0,0,0,.55);
+  font-size: 12px; color: var(--cream);
+}
+.last-trick-pop[hidden] { display: none; }
+.lt-item { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 2px 5px; border-radius: 5px; }
+.lt-item.win { background: rgba(224,178,90,.22); outline: 1px solid var(--gold); }
+.lt-item small { font-size: 10px; opacity: .7; }
+.lt-item b { font-size: 13px; }
+.lt-item b.red { color: #ff6b5b; }
+.play-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.hint-btn { color: #f6e7c1; border-color: rgba(224,178,90,.45); }
+.hint-btn:hover { background: rgba(224,178,90,.2); }
+.claim-btn { padding: 5px 12px; font-size: 12px; }
+.bid-btn.suggested {
+  box-shadow: 0 0 0 2px #fff, 0 0 12px var(--gold);
+  background: linear-gradient(180deg, #fff5d6, #f4d88a);
+}
+.cards-col.dummy .card { margin-top: calc(-1 * var(--ovy) * .72); }
+
 /* ---------- 响应式 ---------- */
 @media (max-width: 720px) {
   .rp-table { min-height: 260px; padding: 7px; border-width: 4px; }

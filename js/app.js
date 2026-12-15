@@ -4,6 +4,7 @@ import {
   callText, vulLabel, SEAT_NAME, trickLeader,
 } from './constants.js';
 import { BridgeEngine } from './engine.js';
+import { suggestBid } from './ai.js';
 import { SoundEngine } from './audio.js';
 import { loadResults, saveResult, clearResults, computeStats } from './storage.js';
 import { initReplay, openReplay, closeReplay } from './replay.js';
@@ -23,9 +24,20 @@ const el = {
   turnHint: $('turnHint'), auctionGrid: $('auctionGrid'),
   bidbox: $('bidbox'), bidRow0: $('bidRow0'), bidRow1: $('bidRow1'), bidRowSpecial: $('bidRowSpecial'),
   playHint: $('playHint'),
+  newDealBtn: $('newDealBtn'), speedBtn: $('speedBtn'),
+  lastTrickBtn: $('lastTrickBtn'), lastTrickPop: $('lastTrickPop'),
+  bidHintBtn: $('bidHintBtn'), claimBtn: $('claimBtn'),
   soundBtn: $('soundBtn'), statsBtn: $('statsBtn'), rulesBtn: $('rulesBtn'),
   resultOverlay: $('resultOverlay'), statsOverlay: $('statsOverlay'), rulesOverlay: $('rulesOverlay'),
 };
+
+const AI_SPEEDS = [
+  { label: '1×', title: 'AI 速度：标准', ms: 680 },
+  { label: '2×', title: 'AI 速度：快速', ms: 280 },
+  { label: '½×', title: 'AI 速度：慢速', ms: 1050 },
+];
+let speedIdx = 0;
+let suggestedCall = null;
 
 let lastFinishedBoard = -1; // 防止同一副牌重复保存/弹窗
 let recentRecords = [];     // 统计面板当前展示的记录（供回看按钮取用）
@@ -79,18 +91,26 @@ function render(state) {
     const target = el.hand[s];
     target.innerHTML = '';
 
-    if (state.phase === 'idle') { target.classList.remove('hand-human'); el.hcp[s].textContent = ''; return; }
+    if (state.phase === 'idle') {
+      target.classList.remove('hand-human', 'dummy');
+      el.hcp[s].textContent = '';
+      return;
+    }
 
-    // 叫牌阶段只有南家可见；打牌阶段所有由人类控制的座位
-    // （南家，以及庄家方是南北时的北家——庄家或明手）一律摊开
-    const faceUp = state.phase === 'bidding' ? s === 'S' : engine.isHuman(s);
-    // 关键：人类可操作的座位都要有 hand-human 样式（高亮/抬起/灰化/手型）。
-    // 北家做庄或当明手时同样由玩家出牌，若缺少此类，可出牌不高亮，看起来像"点不动"。
-    target.classList.toggle('hand-human', faceUp);
+    // 叫牌阶段只有南家可见；打牌阶段首攻打出后，明手向所有人摊开；
+    // 人类控制的座位（南家及南北做庄时的北家）也始终摊开。
+    const dummyRevealed = state.phase === 'playing' && (state.trickHistory.length > 0 || state.trick.length > 0);
+    const isRevealedDummy = s === state.dummy && dummyRevealed;
+    const faceUp = state.phase === 'bidding'
+      ? s === 'S'
+      : (s === 'S' || isRevealedDummy || engine.isHuman(s));
+    const canInteract = engine.isHuman(s);
+    target.classList.toggle('hand-human', canInteract);
+    target.classList.toggle('dummy', isRevealedDummy);
 
     hand.forEach(card => {
       let playable = false, dim = false;
-      if (faceUp && state.phase === 'playing' && engine.isHuman(s) && state.turn === s) {
+      if (faceUp && state.phase === 'playing' && canInteract && state.turn === s) {
         const allowed = engine.legalPlay(s, hand);
         const ok = allowed.some(c => c.suit === card.suit && c.rank === card.rank);
         playable = ok;
@@ -115,10 +135,12 @@ function render(state) {
     el.declarerText.textContent = '—';
   }
 
-  // 墩数
+  // 墩数 & 上一墩按钮
   el.wonNS.textContent = state.tricksWon.NS;
   el.wonEW.textContent = state.tricksWon.EW;
   el.trickNo.textContent = `第 ${state.currentTrickNo || 1} 墩`;
+  el.lastTrickBtn.hidden = !(state.phase === 'playing' && state.trickHistory.length > 0);
+  if (el.lastTrickBtn.hidden) el.lastTrickPop.hidden = true;
 
   // 当前墩：清空后重建，标记领先者
   SEATS.forEach(s => (el.played[s].innerHTML = ''));
@@ -137,16 +159,31 @@ function render(state) {
     SEATS.forEach(s => el.played[s].classList.remove('winner'));
   }
 
-  // 叫牌记录网格（每轮 4 个：N E S W）
+  // 叫牌记录网格（固定 北 | 东 | 南 | 西 四列，按发牌者对齐）
   el.auctionGrid.innerHTML = '';
-  state.auction.forEach((entry, i) => {
-    const c = document.createElement('div');
-    const cls = entry.call.type === 'bid' ? 'bid' : entry.call.type === 'pass' ? 'pass' : 'dbl';
-    c.className = `call ${cls}` + (i === state.auction.length - 1 ? ' last' : '');
-    if (i % 4 === 0) c.classList.add('auction-dealer');
-    c.textContent = `${entry.seat} ${callText(entry.call)}`;
-    el.auctionGrid.appendChild(c);
-  });
+  if (state.auction.length) {
+    SEATS.forEach(s => {
+      const h = document.createElement('div');
+      h.className = 'call auction-head';
+      h.textContent = SEAT_NAME[s];
+      el.auctionGrid.appendChild(h);
+    });
+    const pad = SEATS.indexOf(state.dealer);
+    for (let i = 0; i < pad; i++) {
+      const e = document.createElement('div');
+      e.className = 'call empty';
+      e.textContent = '—';
+      el.auctionGrid.appendChild(e);
+    }
+    state.auction.forEach((entry, i) => {
+      const c = document.createElement('div');
+      const cls = entry.call.type === 'bid' ? 'bid' : entry.call.type === 'pass' ? 'pass' : 'dbl';
+      c.className = `call ${cls}` + (i === state.auction.length - 1 ? ' last' : '');
+      if (i === 0) c.classList.add('auction-dealer');
+      c.textContent = callText(entry.call);
+      el.auctionGrid.appendChild(c);
+    });
+  }
 
   // 提示语 + 叫牌盒显隐
   renderActionbar(state);
@@ -154,22 +191,33 @@ function render(state) {
 
 function renderActionbar(state) {
   const myTurn = engine.isHuman(state.turn);
+  el.claimBtn.hidden = !engine.canClaim();
   if (state.phase === 'bidding') {
     el.bidbox.hidden = false;
-    el.playHint.textContent = myTurn ? '轮到你叫牌' : `等待 ${SEAT_NAME[state.turn]} 叫牌…`;
+    el.bidHintBtn.hidden = !myTurn;
+    if (state.passout) {
+      el.playHint.textContent = '四家均 Pass · 正在重新发牌…';
+    } else {
+      el.playHint.textContent = myTurn ? '轮到你叫牌' : `等待 ${SEAT_NAME[state.turn]} 叫牌…`;
+    }
     buildBidbox(myTurn);
   } else if (state.phase === 'playing') {
     el.bidbox.hidden = true;
-    if (myTurn) {
-      // 轮到北家（明手或庄家）出牌时明确指出，避免玩家盯着自己的南家牌误以为点不动
+    el.bidHintBtn.hidden = true;
+    suggestedCall = null;
+    if (state.resolving) {
+      el.playHint.textContent = '本墩结束，收墩中…';
+    } else if (myTurn) {
       el.playHint.textContent = state.turn === 'S'
         ? '轮到你出牌 · 点击高亮的牌'
-        : `轮到你出牌 · 点击北家（明手）高亮的牌`;
+        : `轮到你出牌 · 点击北家（${state.dummy === 'N' ? '明手' : '庄家'}）高亮的牌`;
     } else {
       el.playHint.textContent = `等待 ${SEAT_NAME[state.turn]} 出牌…`;
     }
   } else {
     el.bidbox.hidden = true;
+    el.bidHintBtn.hidden = true;
+    suggestedCall = null;
     el.playHint.textContent = state.phase === 'finished' ? '本副结束' : '点击开始叫牌';
   }
 }
@@ -183,12 +231,15 @@ function buildBidbox(enabled) {
 
   const pass = document.createElement('button');
   pass.className = 'bid-btn pass'; pass.textContent = 'Pass'; pass.disabled = !enabled;
+  if (enabled && suggestedCall && suggestedCall.type === 'pass') pass.classList.add('suggested');
   pass.onclick = () => doCall({ type: 'pass' });
   const x = document.createElement('button');
   x.className = 'bid-btn dbl'; x.textContent = '×'; x.disabled = !enabled || !engine.legalCall({ type: 'x' });
+  if (enabled && suggestedCall && suggestedCall.type === 'x') x.classList.add('suggested');
   x.onclick = () => doCall({ type: 'x' });
   const xx = document.createElement('button');
   xx.className = 'bid-btn dbl'; xx.textContent = '××'; xx.disabled = !enabled || !engine.legalCall({ type: 'xx' });
+  if (enabled && suggestedCall && suggestedCall.type === 'xx') xx.classList.add('suggested');
   xx.onclick = () => doCall({ type: 'xx' });
   el.bidRowSpecial.append(pass, x, xx);
 }
@@ -199,11 +250,16 @@ function makeBidBtn(level, strain, enabled) {
   b.innerHTML = `${level}${SUIT_SYMBOL[strain]}`;
   const call = { type: 'bid', level, strain };
   b.disabled = !enabled || !engine.legalCall(call);
+  if (enabled && suggestedCall && suggestedCall.type === 'bid' &&
+      suggestedCall.level === level && suggestedCall.strain === strain) {
+    b.classList.add('suggested');
+  }
   b.onclick = () => doCall(call);
   return b;
 }
 
 function doCall(call) {
+  suggestedCall = null;
   sound.click();
   engine.makeCall(call);
 }
@@ -218,12 +274,57 @@ function doCall(call) {
     // 只有当点击的座位正是当前出牌者时才响应
     if (engine.getState().turn !== seat) return;
     const [suit, rankStr] = cardNode.dataset.card.split('-');
+    el.lastTrickPop.hidden = true;
     sound.click();
     engine.playCard({ suit, rank: parseInt(rankStr, 10) });
   });
 });
 
 // 顶部按钮
+el.newDealBtn.addEventListener('click', () => {
+  sound.click();
+  suggestedCall = null;
+  el.lastTrickPop.hidden = true;
+  engine.newDeal(engine.getState().board + 1);
+});
+el.speedBtn.addEventListener('click', () => {
+  speedIdx = (speedIdx + 1) % AI_SPEEDS.length;
+  const sp = AI_SPEEDS[speedIdx];
+  engine.setSpeed(sp.ms);
+  el.speedBtn.textContent = sp.label;
+  el.speedBtn.title = sp.title;
+  sound.click();
+});
+el.lastTrickBtn.addEventListener('click', () => {
+  const st = engine.getState();
+  if (!st.trickHistory.length) return;
+  if (!el.lastTrickPop.hidden) { el.lastTrickPop.hidden = true; return; }
+  const last = st.trickHistory[st.trickHistory.length - 1];
+  const trump = st.contract && st.contract.strain !== 'NT' ? st.contract.strain : null;
+  const win = trickLeader(last, trump);
+  el.lastTrickPop.innerHTML = last.map(item => {
+    const isWin = item.seat === win.seat;
+    const red = SUIT_COLOR[item.card.suit] === 'red' ? 'red' : '';
+    return `<div class="lt-item${isWin ? ' win' : ''}">
+      <small>${SEAT_NAME[item.seat]}</small>
+      <b class="${red}">${SUIT_SYMBOL[item.card.suit]}${rankLabel(item.card.rank)}</b>
+    </div>`;
+  }).join('');
+  el.lastTrickPop.hidden = false;
+  sound.click();
+});
+el.bidHintBtn.addEventListener('click', () => {
+  const st = engine.getState();
+  if (st.phase !== 'bidding' || !engine.isHuman(st.turn)) return;
+  const cand = suggestBid({ hand: st.hands.S, auction: st.auction, seat: 'S' });
+  suggestedCall = engine.legalCall(cand) ? cand : { type: 'pass' };
+  sound.click();
+  buildBidbox(true);
+  el.playHint.textContent = `建议叫品：${callText(suggestedCall)}（仅供参考）`;
+});
+el.claimBtn.addEventListener('click', () => {
+  if (engine.claimRest()) sound.click();
+});
 el.soundBtn.addEventListener('click', () => {
   const on = !sound.isEnabled();
   sound.setEnabled(on);
@@ -276,12 +377,15 @@ function showResult(r) {
 
   const myScore = humanGain;
   const theirScore = humanIsDeclarer ? r.defenderScore : r.declarerScore;
+  const impStr = typeof r.imp === 'number'
+    ? `<div class="score-cell ${r.imp >= 0 ? 'pos' : 'neg'}"><span class="lbl">估算 IMP</span><span class="val">${r.imp > 0 ? '+' : ''}${r.imp}</span></div>`
+    : `<div class="score-cell"><span class="lbl">结果</span><span class="val">${made ? '完成' : `宕 ${r.under}`}</span></div>`;
   $('resultScore').innerHTML = `
     <div class="score-cell ${humanGain >= 0 ? 'pos' : 'neg'}">
       <span class="lbl">你的得分</span><span class="val">${humanGain > 0 ? '+' : ''}${humanGain}</span>
     </div>
     <div class="score-cell"><span class="lbl">对方得分</span><span class="val">${theirScore}</span></div>
-    <div class="score-cell"><span class="lbl">结果</span><span class="val">${made ? '完成' : `宕 ${r.under}`}</span></div>
+    ${impStr}
   `;
 
   const bd = r.breakdown.map(b => `<div class="bd-row"><span>${b.label}</span><span>${b.value}</span></div>`).join('');
@@ -300,7 +404,7 @@ function openStats() {
   const stats = computeStats(loadResults());
   const cells = [
     ['打牌副数', stats.total], ['得分胜率', stats.winRate + '%'], ['做庄完成率', stats.madeRate + '%'],
-    ['场均得分', stats.avgScore], ['累计净得分', stats.totalScore], ['单副最高', stats.best],
+    ['场均得分', stats.avgScore], ['累计净得分', stats.totalScore], ['累计 IMP', (stats.totalImp > 0 ? '+' : '') + stats.totalImp],
     ['成局次数', stats.games], ['满贯次数', stats.slams], ['做庄 / 防守', `${stats.asDeclarer} / ${stats.asDefender}`],
   ];
   $('statsGrid').innerHTML = cells.map(([cap, num]) =>

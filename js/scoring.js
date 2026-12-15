@@ -93,3 +93,35 @@ export function scoreContract({ level, strain, doubled = 0, vulDeclarer = false,
     ],
   };
 }
+
+// WBF 标准 IMP 换算表（分差阈值）
+const IMP_THRESHOLDS = [
+  15, 45, 85, 125, 165, 215, 265, 315, 365, 425, 495, 595,
+  745, 895, 1095, 1295, 1495, 1745, 1995, 2245, 2495, 2995, 3495, 3995,
+];
+
+export function calcIMP(diff) {
+  const abs = Math.abs(diff);
+  let imp = 0;
+  for (let i = 0; i < IMP_THRESHOLDS.length; i++) {
+    if (abs > IMP_THRESHOLDS[i]) imp = i + 1;
+    else break;
+  }
+  return diff >= 0 ? imp : -imp;
+}
+
+/**
+ * 基于南北大牌点估算期望基准分，计算本副大致 IMP 表现
+ */
+export function estimateBoardIMP({ nsHcp, vulNS, vulEW, netNS }) {
+  let par = 0;
+  if (nsHcp >= 37) par = vulNS ? 1440 : 990;
+  else if (nsHcp >= 33) par = vulNS ? 980 : 650;
+  else if (nsHcp >= 25) par = vulNS ? 600 : 400;
+  else if (nsHcp >= 21) par = 110;
+  else if (nsHcp <= 3) par = -(vulEW ? 1440 : 990);
+  else if (nsHcp <= 7) par = -(vulEW ? 980 : 650);
+  else if (nsHcp <= 15) par = -(vulEW ? 600 : 400);
+  else if (nsHcp <= 19) par = -110;
+  return calcIMP(netNS - par);
+}
