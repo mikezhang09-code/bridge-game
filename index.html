@@ -104,6 +104,7 @@
       <div class="result-score" id="resultScore"></div>
       <div class="result-breakdown" id="resultBreakdown"></div>
       <div class="result-actions">
+        <button class="btn ghost" id="resultReplayBtn">回看本副</button>
         <button class="btn ghost" id="resultStatsBtn">查看统计</button>
         <button class="btn primary" id="nextHandBtn">下一副 ♠</button>
       </div>
@@ -119,6 +120,41 @@
         <div class="history-head"><h3>历史牌局</h3><button class="btn tiny danger" id="clearBtn">清空记录</button></div>
         <div class="history-table" id="historyTable"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- 回看弹窗 -->
+  <div class="overlay" id="replayOverlay" hidden>
+    <div class="modal replay-modal">
+      <div class="modal-head"><h2>牌局回看</h2><button class="close-btn" data-close="replayOverlay" id="rpClose">✕</button></div>
+      <div class="rp-summary" id="rpSummary"></div>
+      <div class="rp-auction" id="rpAuction"></div>
+      <div class="rp-table">
+        <div class="rp-seat rp-n"><div class="rp-label" id="rpLabelN"></div><div class="rp-hand rp-hand-row" id="rpHandN"></div></div>
+        <div class="rp-seat rp-w"><div class="rp-label" id="rpLabelW"></div><div class="rp-hand rp-hand-col" id="rpHandW"></div></div>
+        <div class="rp-seat rp-e"><div class="rp-label" id="rpLabelE"></div><div class="rp-hand rp-hand-col" id="rpHandE"></div></div>
+        <div class="rp-seat rp-s"><div class="rp-label" id="rpLabelS"></div><div class="rp-hand rp-hand-row" id="rpHandS"></div></div>
+        <div class="rp-center">
+          <div class="rp-play">
+            <div class="rp-played" id="rpPlayedN"></div>
+            <div class="rp-played" id="rpPlayedW"></div>
+            <div class="rp-played" id="rpPlayedE"></div>
+            <div class="rp-played" id="rpPlayedS"></div>
+            <div class="rp-logo">♠</div>
+          </div>
+          <div class="rp-trick-info" id="rpTrickInfo"></div>
+        </div>
+      </div>
+      <div class="rp-timeline" id="rpTimeline"></div>
+      <div class="rp-controls">
+        <button class="btn tiny ghost" id="rpReset">⏮ 复位</button>
+        <button class="btn tiny ghost" id="rpPrev">◀ 上一步</button>
+        <button class="btn tiny primary" id="rpPlayBtn">▶ 播放</button>
+        <button class="btn tiny ghost" id="rpNext">下一步 ▶</button>
+        <button class="btn tiny ghost" id="rpSpeed">1×</button>
+        <span class="rp-frame" id="rpFrame"></span>
+      </div>
+      <div class="rp-foot">左右方向键切换，空格播放/暂停 · 点击墩号可跳转</div>
     </div>
   </div>
 

@@ -22,6 +22,7 @@ export class BridgeEngine {
     return {
       phase: 'idle', board: 1, dealer: 'N', vul: vulForBoard(1),
       hands: { N: [], E: [], S: [], W: [] },
+      initialHands: null,   // 发牌快照，供回看使用（打牌会消耗 hands）
       auction: [], turn: 'N', consecutivePasses: 0,
       contract: null, dummy: null,
       trick: [], trickHistory: [], tricksWon: { NS: 0, EW: 0 },
@@ -47,6 +48,9 @@ export class BridgeEngine {
     s.dealer = dealerForBoard(b);
     s.vul = vulForBoard(b);
     s.hands = dealHands(b);
+    // 深拷贝一份发牌快照：打牌会 splice 消耗 hands，回看需要原始牌面
+    s.initialHands = {};
+    SEATS.forEach(seat => { s.initialHands[seat] = s.hands[seat].map(c => ({ ...c })); });
     s.turn = s.dealer;
     this.state = s;
     this.onEvent('deal');
@@ -239,7 +243,16 @@ export class BridgeEngine {
       level: c.level, strain: c.strain, doubled: c.doubled,
       vulDeclarer: declarerVul, tricks: declarerTricks,
     });
-    st.result = { ...score, contract: { ...c }, declarerTricks, vul: { ...st.vul }, board: st.board };
+    // 发牌用 Math.random，无法由 board 复现：回看必须存完整快照。
+    // initialHands 在 newDeal 时已深拷贝（打牌会 splice 掉原 hands）。
+    st.result = {
+      ...score,
+      contract: { ...c }, declarerTricks, vul: { ...st.vul }, board: st.board,
+      dealer: st.dealer, dummy: st.dummy,
+      initialHands: st.initialHands,
+      auction: st.auction.map(e => ({ seat: e.seat, call: { ...e.call } })),
+      trickHistory: st.trickHistory.map(t => t.map(x => ({ seat: x.seat, card: { ...x.card } }))),
+    };
     st.phase = 'finished';
     this.onEvent(score.made ? 'made' : 'down');
     this._emit();

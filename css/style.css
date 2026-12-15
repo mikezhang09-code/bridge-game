@@ -270,8 +270,10 @@ body {
 .history-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .history-head h3 { margin: 0; font-size: 14px; }
 .history-table { max-height: 260px; overflow-y: auto; font-size: 12px; }
-.hrow { display: grid; grid-template-columns: 1.3fr 1.5fr 1fr 1fr; gap: 4px; padding: 6px 4px; border-bottom: 1px solid #e5dcc9; align-items: center; }
+.hrow { display: grid; grid-template-columns: 1.2fr 1.4fr .9fr .9fr auto; gap: 4px; padding: 6px 4px; border-bottom: 1px solid #e5dcc9; align-items: center; }
 .hrow.head { font-weight: 700; color: #6b6254; position: sticky; top: 0; background: #f1eadb; }
+.replay-btn { white-space: nowrap; padding: 3px 8px; font-size: 11px; }
+.replay-btn:disabled { opacity: .35; cursor: not-allowed; }
 .hrow .win { color: #1a7a4f; font-weight: 700; }
 .hrow .lose { color: var(--red); font-weight: 700; }
 .empty-history { text-align: center; color: #8a7f6c; padding: 20px; font-size: 13px; }
@@ -283,8 +285,112 @@ body {
 .rules-body li { margin-bottom: 6px; }
 .rules-body code { background: #e5dcc9; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
 
+/* ---------- 牌局回看 ---------- */
+.replay-modal { width: min(720px, 100%); padding: 16px 18px; }
+.rp-summary { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.rp-sum.chip {
+  font-size: 11px; padding: 4px 9px; border-radius: 12px;
+  background: #ece3d0; color: #5c5344; border: 1px solid #ddd2ba;
+}
+.rp-sum.chip b { color: var(--felt); }
+.rp-sum.chip.good { background: #d6ecdd; color: #1a7a4f; border-color: #b6d9c4; }
+.rp-sum.chip.bad { background: #f6ded9; color: var(--red); border-color: #e2b8b0; }
+.rp-auction {
+  display: flex; flex-wrap: wrap; gap: 4px; align-items: center;
+  background: #f1eadb; border: 1px solid #ddd2ba; border-radius: 8px;
+  padding: 6px 8px; margin-bottom: 10px; max-height: 56px; overflow-y: auto;
+}
+.rp-auc-label { font-size: 10px; letter-spacing: 1px; color: #8a7f6c; margin-right: 2px; }
+.rp-auc { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #e5dcc9; color: #5c5344; }
+.rp-auc.bid { background: rgba(224,178,90,.28); color: #8a6516; font-weight: 700; }
+.rp-auc.dbl { background: rgba(192,57,43,.22); color: var(--red); }
+
+.rp-table {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: ". n ." "w c e" ". s .";
+  gap: 4px; background: var(--felt); border: 6px solid var(--wood);
+  border-radius: 12px; padding: 10px; min-height: 300px;
+}
+.rp-seat { position: relative; min-width: 0; }
+.rp-n { grid-area: n; display: flex; flex-direction: column; align-items: center; }
+.rp-s { grid-area: s; display: flex; flex-direction: column; align-items: center; }
+.rp-w { grid-area: w; display: flex; align-items: center; }
+.rp-e { grid-area: e; display: flex; align-items: center; justify-content: flex-end; }
+.rp-label { font-size: 10px; color: #efe7d6; text-align: center; margin-bottom: 2px; white-space: nowrap; }
+.rp-label small { color: var(--gold); }
+.rp-w .rp-label, .rp-e .rp-label { display: none; }
+.rp-hand { display: flex; }
+.rp-hand-row { flex-direction: row; }
+.rp-hand-col { flex-direction: column; max-height: 232px; overflow: hidden; }
+
+.rp-card {
+  width: 30px; height: 42px; border-radius: 4px; flex: 0 0 auto;
+  background: linear-gradient(145deg, #fff, #f0ebe0); border: 1px solid #cfc8b8;
+  box-shadow: 0 1px 3px rgba(0,0,0,.35); color: var(--black);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-weight: 700;
+}
+.rp-card.red { color: var(--red); }
+.rp-card .rk { font-size: 12px; line-height: 1; }
+.rp-card .su { font-size: 15px; line-height: 1; }
+.rp-hand-row .rp-card + .rp-card { margin-left: -12px; }
+.rp-hand-col .rp-card + .rp-card { margin-top: -27px; }
+.rp-card.rp-enter { animation: rpPop .28s ease-out; }
+@keyframes rpPop { from { transform: translateY(-8px) scale(.85); opacity: .3; } to { transform: none; opacity: 1; } }
+
+.rp-center { grid-area: c; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
+.rp-play { position: relative; width: min(180px, 100%); height: 130px; }
+.rp-played { position: absolute; width: 30px; height: 42px; }
+.rp-played[id$="N"] { top: 0; left: 50%; transform: translateX(-50%); }
+.rp-played[id$="S"] { bottom: 0; left: 50%; transform: translateX(-50%); }
+.rp-played[id$="W"] { left: 0; top: 50%; transform: translateY(-50%); }
+.rp-played[id$="E"] { right: 0; top: 50%; transform: translateY(-50%); }
+.rp-played .rp-card { box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+.rp-played.winner .rp-card { box-shadow: 0 0 0 2px var(--gold), 0 2px 8px rgba(0,0,0,.5); }
+.rp-logo {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 44px; color: rgba(255,255,255,.09); pointer-events: none;
+}
+.rp-trick-info {
+  min-height: 22px; display: flex; gap: 8px; align-items: center; justify-content: center;
+  font-size: 11px; margin-top: 4px; color: #efe7d6; flex-wrap: wrap;
+}
+.rp-tno { color: var(--gold); font-weight: 700; }
+.rp-twin { background: rgba(224,178,90,.2); padding: 2px 8px; border-radius: 10px; }
+.rp-tlead, .rp-idle { opacity: .75; }
+
+.rp-timeline { display: flex; gap: 4px; justify-content: center; margin: 12px 0 8px; flex-wrap: wrap; }
+.rp-dot {
+  width: 26px; height: 26px; border-radius: 6px; border: 1px solid #cdbfa4;
+  background: #ece3d0; color: #6b6254; font-size: 11px; font-weight: 700; cursor: pointer;
+  transition: .12s;
+}
+.rp-dot:hover { transform: translateY(-2px); }
+.rp-dot.done.ns, .rp-dot.done.n { background: #cfe6da; border-color: #9fc7b3; }
+.rp-dot.done.ew, .rp-dot.done.e { background: #f0dcd8; border-color: #dcb4ad; }
+.rp-dot.cur { background: var(--felt); color: #fff; border-color: var(--felt); box-shadow: 0 0 0 2px var(--gold); }
+.rp-controls { display: flex; gap: 6px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.rp-frame { font-size: 11px; color: #6b6254; margin-left: 4px; min-width: 130px; }
+.rp-controls .btn.primary { background: var(--felt); color: #fff; }
+.rp-controls .btn.primary:hover { background: var(--felt-light); }
+.rp-foot { text-align: center; font-size: 10px; color: #8a7f6c; margin-top: 8px; }
+
 /* ---------- 响应式 ---------- */
 @media (max-width: 720px) {
+  .rp-table { min-height: 260px; padding: 7px; border-width: 4px; }
+  .rp-card { width: 24px; height: 34px; }
+  .rp-card .rk { font-size: 10px; }
+  .rp-card .su { font-size: 12px; }
+  .rp-hand-row .rp-card + .rp-card { margin-left: -10px; }
+  .rp-hand-col .rp-card + .rp-card { margin-top: -22px; }
+  .rp-hand-col { max-height: 190px; }
+  .rp-play { width: min(140px, 100%); height: 104px; }
+  .rp-played { width: 24px; height: 34px; }
+  .rp-dot { width: 22px; height: 22px; font-size: 10px; }
+  .rp-frame { min-width: auto; width: 100%; text-align: center; }
+}
   .table { grid-template-columns: 1fr 3fr 1fr; border-width: 6px; border-radius: 12px; }
   .card { width: 30px; height: 44px; border-radius: 4px; }
   .card .rank { font-size: 13px; }

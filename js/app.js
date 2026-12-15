@@ -6,6 +6,7 @@ import {
 import { BridgeEngine } from './engine.js';
 import { SoundEngine } from './audio.js';
 import { loadResults, saveResult, clearResults, computeStats } from './storage.js';
+import { initReplay, openReplay, closeReplay } from './replay.js';
 
 const $ = id => document.getElementById(id);
 const sound = new SoundEngine();
@@ -27,12 +28,14 @@ const el = {
 };
 
 let lastFinishedBoard = -1; // 防止同一副牌重复保存/弹窗
+let recentRecords = [];     // 统计面板当前展示的记录（供回看按钮取用）
+let finishedRecord = null;  // 刚打完这副的记录（供结果弹窗回看按钮取用）
 const engine = new BridgeEngine({
   onChange: state => {
     render(state);
     if (state.phase === 'finished' && state.result && lastFinishedBoard !== state.board) {
       lastFinishedBoard = state.board;
-      saveResult(state.result);
+      finishedRecord = saveResult(state.result).slice(-1)[0]; // 含完整快照，供回看
       showResult(state.result);
     }
   },
@@ -233,9 +236,14 @@ el.rulesBtn.addEventListener('click', () => { el.rulesOverlay.hidden = false; })
 
 // 弹窗关闭
 document.querySelectorAll('[data-close]').forEach(btn => {
-  btn.addEventListener('click', () => { $(btn.dataset.close).hidden = true; sound.click(); });
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.close;
+    if (id === 'replayOverlay') closeReplay(); else $(id).hidden = true;
+    sound.click();
+  });
 });
 [el.rulesOverlay].forEach(ov => ov.addEventListener('click', e => { if (e.target === ov) ov.hidden = true; }));
+$('replayOverlay').addEventListener('click', e => { if (e.target === $('replayOverlay')) closeReplay(); });
 
 // 结果弹窗按钮
 $('nextHandBtn').addEventListener('click', () => {
@@ -247,6 +255,11 @@ $('resultStatsBtn').addEventListener('click', () => {
   sound.click();
   el.resultOverlay.hidden = true;
   openStats();
+});
+$('resultReplayBtn').addEventListener('click', () => {
+  sound.click();
+  el.resultOverlay.hidden = true;
+  openReplay(finishedRecord);
 });
 
 // 结果弹窗展示
@@ -297,7 +310,8 @@ function openStats() {
   if (!recent.length) {
     $('historyTable').innerHTML = '<div class="empty-history">还没有牌局记录，去打几副吧 ♠</div>';
   } else {
-    const rows = recent.map(r => {
+    recentRecords = recent;
+    const rows = recent.map((r, i) => {
       const humanIsDecl = r.contract.side === 'NS';
       const gain = humanIsDecl ? r.declarerScore : r.defenderScore;
       const c = `${r.contract.level}${SUIT_SYMBOL[r.contract.strain]}${r.contract.doubled ? '×'.repeat(r.contract.doubled) : ''}`;
@@ -305,15 +319,20 @@ function openStats() {
       const v = r.vul || {};
       const vulText = v.N && v.E ? '双方有局' : v.N ? '南北有局' : v.E ? '东西有局' : '无局';
       const need = r.needed != null ? r.needed : r.contract.level + 6;
+      const hasReplay = !!(r.initialHands && r.trickHistory && r.trickHistory.length);
       return `<div class="hrow">
         <span>第${r.board}副<br><small style="opacity:.6">${r.date ? r.date.slice(5, 16) : ''}</small></span>
         <span>${c} · ${role}<br><small style="opacity:.6">${SEAT_NAME[r.contract.declarer]} ${r.made ? '完成' : '宕' + (need - r.declarerTricks)}</small></span>
         <span class="${gain > 0 ? 'win' : gain < 0 ? 'lose' : ''}">${gain > 0 ? '+' : ''}${gain}</span>
         <span style="opacity:.6">${vulText}</span>
+        <button class="btn tiny ghost replay-btn" data-rp="${i}" ${hasReplay ? '' : 'disabled title="旧记录无回看数据"'}>▶ 回看</button>
       </div>`;
     }).join('');
     $('historyTable').innerHTML =
-      `<div class="hrow head"><span>牌副</span><span>定约</span><span>你的得分</span><span>局况</span></div>` + rows;
+      `<div class="hrow head"><span>牌副</span><span>定约</span><span>你的得分</span><span>局况</span><span>回看</span></div>` + rows;
+    $('historyTable').querySelectorAll('.replay-btn').forEach(btn => {
+      btn.onclick = () => { sound.click(); openReplay(recentRecords[parseInt(btn.dataset.rp, 10)]); };
+    });
   }
   el.statsOverlay.hidden = false;
 }
@@ -329,4 +348,5 @@ $('clearBtn').addEventListener('click', () => {
 /* ---------------- 启动 ---------------- */
 
 // 首屏：直接开第一副
+initReplay();
 engine.newDeal(1);

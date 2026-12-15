@@ -33,6 +33,12 @@ export function saveResult(result) {
     vul: result.vul,
     humanSide: 'NS',                    // 人类固定坐南，属南北方
     breakdown: result.breakdown,
+    // 回看所需完整快照（旧记录没有这些字段，回看时会优雅降级）
+    dealer: result.dealer,
+    dummy: result.dummy,
+    initialHands: result.initialHands,
+    auction: result.auction,
+    trickHistory: result.trickHistory,
   };
   list.push(record);
   try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { /* 隐私模式忽略 */ }
