@@ -1,6 +1,6 @@
-/* bridge-game · 机器人（自然体系叫牌 + 记牌/明手感知出牌策略） */
+/* bridge-game · 机器人（自然体系叫牌 + PIMC 蒙特卡洛 & 残局双明手 Alpha-Beta 出牌引擎） */
 import {
-  SUITS, STRAINS, partnerOf, sideOf,
+  SUITS, STRAINS, SEATS, partnerOf, sideOf, lhoOf,
   highCardPoints, legalCards, trickLeader, cardBeats,
 } from './constants.js';
 
@@ -35,19 +35,15 @@ function isBalanced(hand) {
 
 function hasStopper(hand, suit) {
   const cards = hand.filter(c => c.suit === suit).map(c => c.rank);
-  if (cards.includes(14)) return true; // A
-  if (cards.includes(13) && cards.length >= 2) return true; // Kx
-  if (cards.includes(12) && cards.length >= 3) return true; // Qxx
+  if (cards.includes(14)) return true;
+  if (cards.includes(13) && cards.length >= 2) return true;
+  if (cards.includes(12) && cards.length >= 3) return true;
   return false;
 }
 
 function bestOpeningSuit(hand) {
   const len = suitLengths(hand);
-  // 5 张以上高花优先（长者优先，同长 ♠ > ♥）
-  if (len.S >= 5 || len.H >= 5) {
-    return len.S >= len.H ? 'S' : 'H';
-  }
-  // 无 5 张高花：较长低花（同长 3-3 开 ♣，4-4 开 ♦）
+  if (len.S >= 5 || len.H >= 5) return len.S >= len.H ? 'S' : 'H';
   if (len.D > len.C) return 'D';
   if (len.C > len.D) return 'C';
   return len.D >= 4 ? 'D' : 'C';
@@ -85,10 +81,6 @@ function cheapestBidFor(strain, minLevel, currentVal) {
 
 /**
  * 机器人叫牌决策
- * @param {object} ctx
- * @param {Array}  ctx.hand
- * @param {Array}  ctx.auction [{seat, call}]
- * @param {string} ctx.seat
  */
 export function chooseCall({ hand, auction, seat }) {
   const hcp = highCardPoints(hand);
@@ -105,16 +97,15 @@ export function chooseCall({ hand, auction, seat }) {
 
   const myBids = auction.filter(e => e.seat === seat && e.call.type === 'bid');
   const partnerBids = auction.filter(e => e.seat === partner && e.call.type === 'bid');
-  const oppBids = auction.filter(e => sideOf(e.seat) !== mySide && e.call.type === 'bid');
   const partnerLastBid = partnerBids.length ? partnerBids[partnerBids.length - 1].call : null;
 
-  // 1. 对方刚加倍我方叫品：大牌点强且无更好的逃叫则再加倍
+  // 1. 对方刚加倍我方叫品
   if (lastNonPass && lastNonPass.call.type === 'x' && sideOf(lastNonPass.seat) !== mySide) {
     if (hcp >= 11 && partnerBids.length) return { type: 'xx' };
     if (hcp >= 18) return { type: 'xx' };
   }
 
-  // 2. 尚未有人开叫：开叫逻辑
+  // 2. 开叫逻辑
   if (!lastBid) {
     if (hcp >= 22) return { type: 'bid', level: 2, strain: 'C' };
     if (bal && hcp >= 20 && hcp <= 21) return { type: 'bid', level: 2, strain: 'NT' };
@@ -122,7 +113,6 @@ export function chooseCall({ hand, auction, seat }) {
     if (hcp >= 12 || (hcp >= 11 && totalPts >= 13)) {
       return { type: 'bid', level: 1, strain: bestOpeningSuit(hand) };
     }
-    // 阻击弱二开叫（6 张套 6–10 HCP，非梅花）
     for (const s of ['S', 'H', 'D']) {
       if (len[s] === 6 && hcp >= 6 && hcp <= 10) {
         return { type: 'bid', level: 2, strain: s };
@@ -133,12 +123,11 @@ export function chooseCall({ hand, auction, seat }) {
 
   const lastWasOpp = sideOf(lastBid.seat) !== mySide;
 
-  // 3. 搭档已叫牌、我方尚未叫过牌：应叫 / 加叫逻辑
+  // 3. 搭档已叫牌、我方尚未叫过牌：应叫 / 加叫
   if (partnerLastBid && myBids.length === 0) {
     const pStrain = partnerLastBid.strain;
     const pLevel = partnerLastBid.level;
 
-    // 搭档开叫 1NT (15-17)
     if (pStrain === 'NT' && pLevel === 1) {
       if (hcp >= 16) return cheapestBidFor('NT', 6, currentVal) || { type: 'pass' };
       if (hcp >= 10) {
@@ -147,7 +136,6 @@ export function chooseCall({ hand, auction, seat }) {
         return cheapestBidFor('NT', 3, currentVal) || { type: 'pass' };
       }
       if (hcp >= 8) return cheapestBidFor('NT', 2, currentVal) || { type: 'pass' };
-      // 弱牌 5+ 长套逃叫
       for (const s of ['S', 'H', 'D']) {
         if (len[s] >= 5) return cheapestBidFor(s, 2, currentVal) || { type: 'pass' };
       }
@@ -156,7 +144,6 @@ export function chooseCall({ hand, auction, seat }) {
 
     if (hcp < 6) return { type: 'pass' };
 
-    // 有 3+ 张支持搭档高花（或 4+ 张支持低花）
     const isMajor = pStrain === 'H' || pStrain === 'S';
     if (pStrain !== 'NT' && ((isMajor && len[pStrain] >= 3) || (!isMajor && len[pStrain] >= 4))) {
       const supportPts = hcp + dist;
@@ -165,7 +152,6 @@ export function chooseCall({ hand, auction, seat }) {
       if (pLevel < 2) return cheapestBidFor(pStrain, 2, currentVal) || { type: 'pass' };
     }
 
-    // 10+ HCP 或 6+ HCP 叫新花色（二盖一 / 一盖一）
     const suitsByLen = ['S', 'H', 'D', 'C'].filter(s => s !== pStrain && len[s] >= 4)
       .sort((a, b) => len[b] - len[a]);
     for (const s of suitsByLen) {
@@ -173,7 +159,6 @@ export function chooseCall({ hand, auction, seat }) {
       if (candidate && (candidate.level === 1 || hcp >= 10)) return candidate;
     }
 
-    // 均型无配合：1NT / 2NT / 3NT
     if (hcp >= 13) return cheapestBidFor('NT', 3, currentVal) || { type: 'pass' };
     if (hcp >= 10) return cheapestBidFor('NT', 2, currentVal) || { type: 'pass' };
     if (hcp >= 6 && pLevel === 1) return cheapestBidFor('NT', 1, currentVal) || { type: 'pass' };
@@ -182,22 +167,18 @@ export function chooseCall({ hand, auction, seat }) {
 
   // 4. 对方叫牌且搭档尚未叫过：争叫 / 技术性加倍 / 惩罚性加倍
   if (lastWasOpp && !partnerLastBid) {
-    // 惩罚性加倍：对手叫太高且我方大牌多
     if (lastBid.call.level >= 4 && hcp >= 13 && lastNonPass.call.type === 'bid') {
       return { type: 'x' };
     }
-    // 技术性加倍：12+ 点，对手花色短（<=2张），其他花色有支持
     const oppSuit = lastBid.call.strain;
     if (oppSuit !== 'NT' && lastBid.call.level <= 2 && hcp >= 12 && len[oppSuit] <= 2 && lastNonPass.call.type === 'bid') {
       const unbidMajors = ['S', 'H'].filter(s => s !== oppSuit && len[s] >= 3);
       if (unbidMajors.length >= 1) return { type: 'x' };
     }
-    // 1NT 争叫 (15-18 且有对方花色止张)
     if (bal && hcp >= 15 && hcp <= 18 && (oppSuit === 'NT' || hasStopper(hand, oppSuit))) {
       const nt = cheapestBidFor('NT', 1, currentVal);
       if (nt && nt.level === 1) return nt;
     }
-    // 花色争叫：5+ 张好套，10+ 点（1阶）或 12+ 点（2阶）
     const bestS = ['S', 'H', 'D', 'C'].filter(s => s !== oppSuit && len[s] >= 5)
       .sort((a, b) => len[b] - len[a])[0];
     if (bestS) {
@@ -209,25 +190,22 @@ export function chooseCall({ hand, auction, seat }) {
     return { type: 'pass' };
   }
 
-  // 5. 再叫逻辑（我方与搭档都已有叫品，且未到成局）
+  // 5. 再叫逻辑
   if (partnerLastBid && myBids.length >= 1) {
-    const combinedEst = hcp + 12; // 估算联手最低点力
+    const combinedEst = hcp + 12;
     const pStrain = partnerLastBid.strain;
-    // 如果最后是对方加叫/争叫太高，考虑惩罚性加倍
     if (lastWasOpp && lastBid.call.level >= 3 && hcp >= 14 && lastNonPass.call.type === 'bid') {
       return { type: 'x' };
     }
-    // 如果最后是搭档叫牌，通常尊重搭档不乱加叫；只有大牌很强（17+）才推进成局
     if (!lastWasOpp) {
       if (hcp >= 17 && lastBid.call.level < 3) {
-        if (pStrain === 'H' || pStrain === 'S') {
-          if (len[pStrain] >= 3) return cheapestBidFor(pStrain, 4, currentVal) || { type: 'pass' };
+        if ((pStrain === 'H' || pStrain === 'S') && len[pStrain] >= 3) {
+          return cheapestBidFor(pStrain, 4, currentVal) || { type: 'pass' };
         }
         if (bal) return cheapestBidFor('NT', 3, currentVal) || { type: 'pass' };
       }
       return { type: 'pass' };
     }
-    // 对方争叫抢走定约：若有配合且点力够，竞争到 3 阶以内
     if (lastWasOpp && pStrain !== 'NT' && len[pStrain] >= 3 && combinedEst >= 21) {
       const cand = cheapestBidFor(pStrain, 2, currentVal);
       if (cand && cand.level <= 3) return cand;
@@ -237,135 +215,22 @@ export function chooseCall({ hand, auction, seat }) {
   return { type: 'pass' };
 }
 
-/**
- * 为人类玩家提供叫牌建议（供 UI 可选提示使用）
- */
 export function suggestBid({ hand, auction, seat }) {
   return chooseCall({ hand, auction, seat });
 }
 
-/* ---------------- 出牌 AI（明手感知 + 正确将吃 + 合理首攻） ---------------- */
-
-/**
- * 机器人出牌决策
- * @param {object} ctx
- * @param {Array}  ctx.hand
- * @param {Array}  ctx.trick        当前墩 [{seat, card}]
- * @param {string} ctx.trump        将牌花色或 null
- * @param {string} ctx.seat
- * @param {string} [ctx.dummy]      明手座位
- * @param {Array}  [ctx.dummyHand]  明手剩余牌
- * @param {string} [ctx.declarer]   庄家座位
- * @param {Array}  [ctx.auction]    叫牌历史
- */
-export function chooseCard({
-  hand, trick, trump, seat,
-  dummy = null, dummyHand = null, declarer = null, auction = [],
-}) {
-  const ledSuit = trick.length ? trick[0].card.suit : null;
-  const allowed = legalCards(hand, ledSuit);
-  if (allowed.length === 1) return allowed[0];
-
-  const mySide = sideOf(seat);
-  const partner = partnerOf(seat);
-
-  // 1. 首攻 / 领出（trick.length === 0）
-  if (!trick.length) {
-    return chooseLead({ hand: allowed, trump, seat, partner, auction, dummy, dummyHand, declarer });
-  }
-
-  const leader = trickLeader(trick, trump);
-  const needWin = sideOf(leader.seat) !== mySide;
-  const followsSuit = allowed.every(c => c.suit === ledSuit);
-  const pos = trick.length; // 1=第二家, 2=第三家, 3=第四家
-
-  // 2. 能跟出领出花色
-  if (followsSuit) {
-    if (!needWin) {
-      // 同伴已领先：跟最小牌（除非是第2家且确定同伴会被后面盖过，这里保守垫小牌）
-      return lowestCard(allowed);
-    }
-    const winners = allowed
-      .filter(c => cardBeats(c, leader.card, ledSuit, trump))
-      .sort((a, b) => a.rank - b.rank);
-
-    if (!winners.length) return lowestCard(allowed);
-
-    // 第四家（最后出牌）：用刚好赢墩的最小牌
-    if (pos === 3) return winners[0];
-
-    // 第三家：同伴领出，若无把握小赢则第三家出大牌（若持连张则出连张中最小）
-    if (pos === 2) {
-      return topOfSequenceOrHighest(winners);
-    }
-
-    // 第二家：尽量第二家出小牌，除非能用非大牌轻松盖过或对方出了高牌（Q/K/A）
-    if (pos === 1) {
-      if (trick[0].card.rank >= 12) return winners[0]; // 盖过 Q/K/A
-      const nonHonorWinners = winners.filter(c => c.rank <= 10);
-      if (nonHonorWinners.length) return nonHonorWinners[0];
-      return lowestCard(allowed);
-    }
-
-    return winners[0];
-  }
-
-  // 3. 缺门（无法跟出领出花色）
-  if (trump && needWin) {
-    // 只选择能严格击败当前赢家的将牌，避免无意义的"低将牌垫给已将吃的对手"
-    const winningTrumps = allowed
-      .filter(c => c.suit === trump && cardBeats(c, leader.card, ledSuit, trump))
-      .sort((a, b) => a.rank - b.rank);
-    if (winningTrumps.length) return winningTrumps[0];
-  }
-
-  // 垫牌：优先垫长套/弱套的最小牌，尽量保留大牌和将牌
-  const nonTrumps = trump ? allowed.filter(c => c.suit !== trump) : allowed;
-  const pool = nonTrumps.length ? nonTrumps : allowed;
-  return lowestCard(pool);
-}
-
-function chooseLead({ hand, trump, partner, auction, dummy, dummyHand, declarer }) {
-  const len = suitLengths(hand);
-
-  // 如果是防守方，优先考虑领出搭档叫过的花色
-  const isDefender = declarer && sideOf(partner) !== sideOf(declarer);
-  if (isDefender && auction && auction.length) {
-    const pBid = auction.find(e => e.seat === partner && e.call.type === 'bid' && e.call.strain !== 'NT');
-    if (pBid && len[pBid.call.strain] > 0 && pBid.call.strain !== trump) {
-      const cs = hand.filter(c => c.suit === pBid.call.strain).sort((a, b) => b.rank - a.rank);
-      return cs[0];
-    }
-  }
-
-  // 选非将牌最长套（无将时全部花色）
-  const candidates = SUITS.filter(s => len[s] > 0 && s !== trump);
-  const suits = candidates.length ? candidates : SUITS.filter(s => len[s] > 0);
-  suits.sort((a, b) => len[b] - len[a] || rankMax(hand, b) - rankMax(hand, a));
-  const bestSuit = suits[0];
-  const cards = hand.filter(c => c.suit === bestSuit).sort((a, b) => b.rank - a.rank);
-
-  // 若有 AK 连张或 KQJ/QJT 连张，出顶张
-  if (cards.length >= 2 && cards[0].rank === 14 && cards[1].rank === 13) return cards[0];
-  if (cards.length >= 3 && cards[0].rank - cards[1].rank === 1 && cards[1].rank - cards[2].rank === 1 && cards[0].rank >= 11) {
-    return cards[0];
-  }
-
-  // 如果明手可见且明手该花色全是小牌，可尝试出大牌；否则有将/无将长套出第4大牌（不足4张出最小）
-  if (dummy && dummyHand && dummyHand.length && rankMax(dummyHand, bestSuit) <= 10 && cards[0].rank >= 13) {
-    return cards[0];
-  }
-  if (cards.length >= 4) return cards[3]; // 4th-best
-  return cards[cards.length - 1];
-}
+/* ---------------- 出牌 AI：PIMC + 残局 Alpha-Beta 双明手求解 ---------------- */
 
 function lowestCard(cards) {
   return cards.slice().sort((a, b) => a.rank - b.rank)[0];
 }
 
+function highestCard(cards) {
+  return cards.slice().sort((a, b) => b.rank - a.rank)[0];
+}
+
 function topOfSequenceOrHighest(cards) {
   const sorted = cards.slice().sort((a, b) => b.rank - a.rank);
-  // 若有连续大牌（如 KQ、QJ），取连张里最小的那张省牌
   let pick = sorted[0];
   for (let i = 1; i < sorted.length; i++) {
     if (sorted[i - 1].rank - sorted[i].rank === 1) pick = sorted[i];
@@ -377,4 +242,439 @@ function topOfSequenceOrHighest(cards) {
 function rankMax(hand, suit) {
   const cs = hand.filter(c => c.suit === suit);
   return cs.length ? Math.max(...cs.map(c => c.rank)) : 0;
+}
+
+/** 从历史与当前墩推断已知牌、未知牌与各家确切缺门 */
+function buildBeliefState({ hand, trick, seat, dummy, dummyHand, trickHistory }) {
+  const playedSet = new Set();
+  const playedHcp = { N: 0, E: 0, S: 0, W: 0 };
+  const voids = {
+    N: { C: false, D: false, H: false, S: false },
+    E: { C: false, D: false, H: false, S: false },
+    S: { C: false, D: false, H: false, S: false },
+    W: { C: false, D: false, H: false, S: false },
+  };
+
+  const hcpOfCard = c => (c.rank === 14 ? 4 : c.rank === 13 ? 3 : c.rank === 12 ? 2 : c.rank === 11 ? 1 : 0);
+
+  const scanTrick = t => {
+    if (!t.length) return;
+    const led = t[0].card.suit;
+    for (let i = 0; i < t.length; i++) {
+      const { seat: s, card } = t[i];
+      playedSet.add(card.suit + '-' + card.rank);
+      playedHcp[s] += hcpOfCard(card);
+      if (i > 0 && card.suit !== led) voids[s][led] = true;
+    }
+  };
+
+  (trickHistory || []).forEach(scanTrick);
+  scanTrick(trick || []);
+
+  const dummyVisible = !!(dummy && dummyHand && ((trickHistory && trickHistory.length > 0) || (trick && trick.length > 0)));
+  const knownSeats = new Set([seat]);
+  if (dummyVisible) knownSeats.add(dummy);
+
+  const knownCards = new Set(playedSet);
+  hand.forEach(c => knownCards.add(c.suit + '-' + c.rank));
+  if (dummyVisible && dummy !== seat) {
+    dummyHand.forEach(c => knownCards.add(c.suit + '-' + c.rank));
+  }
+
+  const unseenCards = [];
+  for (const suit of SUITS) {
+    for (let rank = 2; rank <= 14; rank++) {
+      const k = suit + '-' + rank;
+      if (!knownCards.has(k)) unseenCards.push({ suit, rank });
+    }
+  }
+
+  const unknownSeats = SEATS.filter(s => !knownSeats.has(s));
+  const trickNo = (trickHistory ? trickHistory.length : 0);
+  const neededCount = {};
+  for (const s of unknownSeats) {
+    const playedThisTrick = (trick || []).some(x => x.seat === s) ? 1 : 0;
+    neededCount[s] = 13 - trickNo - playedThisTrick;
+  }
+
+  return { unseenCards, unknownSeats, neededCount, voids, playedHcp, dummyVisible };
+}
+
+/** 结合叫牌信息给采样世界打权重（Bayesian PIMC） */
+function worldWeight(hands, unknownSeats, playedHcp, auction) {
+  if (!auction || !auction.length) return 1;
+  let w = 1;
+  for (const s of unknownSeats) {
+    const totalHcp = playedHcp[s] + highCardPoints(hands[s]);
+    const firstBid = auction.find(e => e.seat === s && e.call.type === 'bid');
+    const openedFirst = auction.findIndex(e => e.call.type === 'bid');
+    const sIdx = auction.findIndex(e => e.seat === s);
+    if (firstBid) {
+      const c = firstBid.call;
+      const remHcp = highCardPoints(hands[s]);
+      if (c.level === 1 && c.strain === 'NT') {
+        if (totalHcp >= 14 && totalHcp <= 18) w *= 2.5;
+        else if (playedHcp[s] < 12) w *= Math.pow(1.25, remHcp);
+        else w *= 0.25;
+      } else if (c.level === 2 && c.strain === 'NT') {
+        if (totalHcp >= 19 && totalHcp <= 22) w *= 2.5;
+        else if (playedHcp[s] < 16) w *= Math.pow(1.25, remHcp);
+        else w *= 0.25;
+      } else if (c.level === 1) {
+        if (totalHcp < 10 && playedHcp[s] < 8) w *= Math.pow(1.15, remHcp) * 0.4;
+      }
+    } else if (sIdx >= 0 && (openedFirst < 0 || sIdx < openedFirst)) {
+      // 该家曾作为开叫机会 Pass 过，通常 < 12 点
+      if (totalHcp >= 13) w *= 0.3;
+    }
+  }
+  return w;
+}
+
+/** 生成一个满足已知牌与缺门约束的可能世界 */
+function sampleWorld({ hand, seat, dummy, dummyHand, belief, auction }) {
+  const { unseenCards, unknownSeats, neededCount, voids, playedHcp, dummyVisible } = belief;
+
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const pool = unseenCards.slice();
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    // 受限最紧的花色优先分配（避免死胡同）
+    pool.sort((a, b) => {
+      const ca = unknownSeats.filter(s => !voids[s][a.suit]).length;
+      const cb = unknownSeats.filter(s => !voids[s][b.suit]).length;
+      return ca - cb;
+    });
+
+    const dealt = { N: [], E: [], S: [], W: [] };
+    dealt[seat] = hand.map(c => ({ ...c }));
+    if (dummyVisible && dummy !== seat) dealt[dummy] = dummyHand.map(c => ({ ...c }));
+
+    let ok = true;
+    for (const card of pool) {
+      const elig = unknownSeats.filter(s => !voids[s][card.suit] && dealt[s].length < neededCount[s]);
+      if (!elig.length) { ok = false; break; }
+      const pick = elig[Math.floor(Math.random() * elig.length)];
+      dealt[pick].push(card);
+    }
+    if (ok) {
+      return {
+        hands: dealt,
+        weight: worldWeight(dealt, unknownSeats, playedHcp, auction),
+      };
+    }
+  }
+
+  // 兜底：忽略缺门约束随机分配，保证永不失败
+  const pool = unseenCards.slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const dealt = { N: [], E: [], S: [], W: [] };
+  dealt[seat] = hand.map(c => ({ ...c }));
+  if (dummyVisible && dummy !== seat) dealt[dummy] = dummyHand.map(c => ({ ...c }));
+  let ptr = 0;
+  for (const s of unknownSeats) {
+    for (let k = 0; k < neededCount[s]; k++) dealt[s].push(pool[ptr++]);
+  }
+  return { hands: dealt, weight: 1 };
+}
+
+/** 等价牌归约：同花色在剩余全部未出牌中相邻的牌完全等价，只保留代表牌 */
+function distinctMoves(allowed, allRemainingBySuit) {
+  if (allowed.length <= 1) return allowed;
+  const res = [];
+  const bySuit = {};
+  for (const c of allowed) (bySuit[c.suit] ||= []).push(c);
+
+  for (const suit of Object.keys(bySuit)) {
+    const cs = bySuit[suit].slice().sort((a, b) => b.rank - a.rank);
+    const rem = allRemainingBySuit[suit]; // 已按降序排列
+    let prevIdx = -2;
+    for (const c of cs) {
+      const idx = rem.indexOf(c.rank);
+      if (idx !== prevIdx + 1) res.push(c);
+      prevIdx = idx;
+    }
+  }
+  return res;
+}
+
+function buildRemainingBySuit(hands, trick) {
+  const map = { C: [], D: [], H: [], S: [] };
+  for (const s of SEATS) {
+    for (const c of hands[s]) map[c.suit].push(c.rank);
+  }
+  for (const t of trick) map[t.card.suit].push(t.card.rank);
+  for (const s of SUITS) map[s].sort((a, b) => b - a);
+  return map;
+}
+
+/* ---------------- 残局 Alpha-Beta 双明手求解器 (剩余 <= 5 墩) ---------------- */
+
+function solveDDS(hands, trick, turn, trump, mySide, alpha, beta, ctx) {
+  if (ctx.nodes++ > ctx.maxNodes) return 0;
+  if (hands[turn].length === 0 && trick.length === 0) return 0;
+
+  // 若当前墩已满 4 张（仅在递归入口处理完一墩时）
+  const ledSuit = trick.length ? trick[0].card.suit : null;
+  const allowed = legalCards(hands[turn], ledSuit);
+  const remBySuit = buildRemainingBySuit(hands, trick);
+  const moves = distinctMoves(allowed, remBySuit);
+
+  // 简单走法排序：能赢/大牌优先，提升 Alpha-Beta 剪枝率
+  if (moves.length > 1) {
+    moves.sort((a, b) => {
+      const ta = a.suit === trump ? 1 : 0;
+      const tb = b.suit === trump ? 1 : 0;
+      if (ta !== tb) return tb - ta;
+      return b.rank - a.rank;
+    });
+  }
+
+  const isMax = sideOf(turn) === mySide;
+  let best = isMax ? -1 : 99;
+
+  for (const card of moves) {
+    const h = hands[turn];
+    const idx = h.findIndex(c => c.suit === card.suit && c.rank === card.rank);
+    h.splice(idx, 1);
+    trick.push({ seat: turn, card });
+
+    let val;
+    if (trick.length === 4) {
+      const win = trickLeader(trick, trump);
+      const winPoint = sideOf(win.seat) === mySide ? 1 : 0;
+      if (hands[win.seat].length === 0) {
+        val = winPoint;
+      } else {
+        val = winPoint + solveDDS(hands, [], win.seat, trump, mySide, alpha - winPoint, beta - winPoint, ctx);
+      }
+    } else {
+      val = solveDDS(hands, trick, lhoOf(turn), trump, mySide, alpha, beta, ctx);
+    }
+
+    trick.pop();
+    h.splice(idx, 0, card);
+
+    if (isMax) {
+      if (val > best) best = val;
+      if (best > alpha) alpha = best;
+      if (alpha >= beta) break;
+    } else {
+      if (val < best) best = val;
+      if (best < beta) beta = best;
+      if (alpha >= beta) break;
+    }
+  }
+  return best;
+}
+
+/* ---------------- 前中局快速策略推演（Rollout） ---------------- */
+
+function fastPolicyCard(hand, trick, trump, seat, hands) {
+  const ledSuit = trick.length ? trick[0].card.suit : null;
+  const allowed = legalCards(hand, ledSuit);
+  if (allowed.length === 1) return allowed[0];
+
+  const mySide = sideOf(seat);
+
+  // 领出：若将牌未清且己方将牌比对手多，优先清将；否则兑现赢张或长套
+  if (!trick.length) {
+    if (trump) {
+      const myTrumps = allowed.filter(c => c.suit === trump);
+      const oppTrumps = SEATS.filter(s => sideOf(s) !== mySide)
+        .reduce((n, s) => n + hands[s].filter(c => c.suit === trump).length, 0);
+      if (myTrumps.length > 0 && oppTrumps > 0 && myTrumps.length >= oppTrumps) {
+        return highestCard(myTrumps);
+      }
+    }
+    // 检查是否有绝对顶张赢牌（高于两家对手该花色最大牌）
+    for (const c of allowed) {
+      if (c.suit === trump) continue;
+      const oppMax = Math.max(
+        ...SEATS.filter(s => sideOf(s) !== mySide).map(s => rankMax(hands[s], c.suit))
+      );
+      if (c.rank > oppMax) return c;
+    }
+    const len = suitLengths(allowed);
+    const suits = SUITS.filter(s => len[s] > 0 && s !== trump);
+    const pool = suits.length ? suits : SUITS.filter(s => len[s] > 0);
+    pool.sort((a, b) => len[b] - len[a] || rankMax(allowed, b) - rankMax(allowed, a));
+    const cs = allowed.filter(c => c.suit === pool[0]).sort((a, b) => b.rank - a.rank);
+    return cs.length >= 4 ? cs[3] : cs[cs.length - 1];
+  }
+
+  const leader = trickLeader(trick, trump);
+  const needWin = sideOf(leader.seat) !== mySide;
+  const follows = allowed[0].suit === ledSuit;
+  const pos = trick.length;
+
+  if (follows) {
+    if (!needWin) return lowestCard(allowed);
+    const winners = allowed.filter(c => cardBeats(c, leader.card, ledSuit, trump)).sort((a, b) => a.rank - b.rank);
+    if (!winners.length) return lowestCard(allowed);
+    if (pos === 3) return winners[0];
+    if (pos === 2) return topOfSequenceOrHighest(winners);
+    if (trick[0].card.rank >= 12) return winners[0];
+    const nonHonor = winners.filter(c => c.rank <= 10);
+    return nonHonor.length ? nonHonor[0] : lowestCard(allowed);
+  }
+
+  if (trump && needWin) {
+    const winTrumps = allowed
+      .filter(c => c.suit === trump && cardBeats(c, leader.card, ledSuit, trump))
+      .sort((a, b) => a.rank - b.rank);
+    if (winTrumps.length) return winTrumps[0];
+  }
+
+  const nonTrumps = trump ? allowed.filter(c => c.suit !== trump) : allowed;
+  return lowestCard(nonTrumps.length ? nonTrumps : allowed);
+}
+
+function rolloutPlayout(hands, trick, turn, trump, mySide) {
+  let myTricks = 0;
+  let curTrick = trick.slice();
+  let curTurn = turn;
+
+  while (hands[curTurn].length > 0) {
+    const card = fastPolicyCard(hands[curTurn], curTrick, trump, curTurn, hands);
+    if (!card) break;
+    const idx = hands[curTurn].findIndex(c => c.suit === card.suit && c.rank === card.rank);
+    hands[curTurn].splice(idx, 1);
+    curTrick.push({ seat: curTurn, card });
+
+    if (curTrick.length === 4) {
+      const win = trickLeader(curTrick, trump);
+      if (sideOf(win.seat) === mySide) myTricks++;
+      curTrick = [];
+      curTurn = win.seat;
+    } else {
+      curTurn = lhoOf(curTurn);
+    }
+  }
+  return myTricks;
+}
+
+/* ---------------- 首攻策略与主入口 ---------------- */
+
+function openingLeadBonus(card, hand, trump, partner, auction) {
+  let bonus = 0;
+  const cs = hand.filter(c => c.suit === card.suit).sort((a, b) => b.rank - a.rank);
+
+  // 搭档叫过的花色加分
+  const pBid = (auction || []).find(e => e.seat === partner && e.call.type === 'bid' && e.call.strain !== 'NT');
+  if (pBid && card.suit === pBid.call.strain) bonus += 0.35;
+
+  // AK 连张或 KQJ/QJT 连张顶张
+  if (cs.length >= 2 && cs[0].rank === 14 && cs[1].rank === 13 && card.rank === 14) bonus += 0.3;
+  if (cs.length >= 3 && cs[0].rank - cs[1].rank === 1 && cs[1].rank - cs[2].rank === 1 && cs[0].rank >= 11 && card.rank === cs[0].rank) {
+    bonus += 0.25;
+  }
+  // 4th-best 长套
+  if (cs.length >= 4 && card.rank === cs[3].rank && card.suit !== trump) bonus += 0.18;
+  // 有将定约单张边花首攻（盼将吃）
+  if (trump && cs.length === 1 && card.suit !== trump && card.rank < 13) bonus += 0.15;
+  // 避免在有将定约下无 K 垫领出孤 A（除非是 AK）或主动吊小将
+  if (card.rank === 14 && (cs.length < 2 || cs[1].rank !== 13)) bonus -= 0.25;
+  if (trump && card.suit === trump) bonus -= 0.15;
+
+  return bonus;
+}
+
+/**
+ * 机器人出牌决策：
+ * - 剩余 <= 5 墩：PIMC + 精确 Alpha-Beta 双明手求解
+ * - 剩余 > 5 墩：贝叶斯 PIMC 蒙特卡洛推演 + 首攻/序列启发式
+ */
+export function chooseCard({
+  hand, trick, trump, seat,
+  dummy = null, dummyHand = null, declarer = null, trickHistory = [], auction = [],
+}) {
+  const ledSuit = trick.length ? trick[0].card.suit : null;
+  const allowed = legalCards(hand, ledSuit);
+  if (allowed.length === 1) return allowed[0];
+
+  const mySide = sideOf(seat);
+  const partner = partnerOf(seat);
+  const remainingTricks = hand.length;
+  const belief = buildBeliefState({ hand, trick, seat, dummy, dummyHand, trickHistory });
+
+  // 用全部剩余牌做等价牌归约（如果只有极少差异，只评估代表牌）
+  const remBySuit = { C: [], D: [], H: [], S: [] };
+  hand.forEach(c => remBySuit[c.suit].push(c.rank));
+  if (belief.dummyVisible && dummy !== seat && dummyHand) {
+    dummyHand.forEach(c => remBySuit[c.suit].push(c.rank));
+  }
+  belief.unseenCards.forEach(c => remBySuit[c.suit].push(c.rank));
+  for (const s of SUITS) remBySuit[s].sort((a, b) => b - a);
+
+  const candidates = distinctMoves(allowed, remBySuit);
+  if (candidates.length === 1) return candidates[0];
+
+  const isEndgame = remainingTricks <= 5;
+  const numWorlds = isEndgame ? 12 : 18;
+  const worlds = [];
+  for (let i = 0; i < numWorlds; i++) {
+    worlds.push(sampleWorld({ hand, seat, dummy, dummyHand, belief, auction }));
+  }
+
+  const isOpeningLead = (!trickHistory || trickHistory.length === 0) && trick.length === 0 && declarer && sideOf(seat) !== sideOf(declarer);
+
+  let bestCard = candidates[0];
+  let bestScore = -Infinity;
+
+  for (const card of candidates) {
+    let weightedTricks = 0;
+    let totalWeight = 0;
+
+    for (const w of worlds) {
+      // 深拷贝 sampled hands 供本次模拟
+      const simHands = {
+        N: w.hands.N.map(c => ({ ...c })),
+        E: w.hands.E.map(c => ({ ...c })),
+        S: w.hands.S.map(c => ({ ...c })),
+        W: w.hands.W.map(c => ({ ...c })),
+      };
+      const idx = simHands[seat].findIndex(c => c.suit === card.suit && c.rank === card.rank);
+      simHands[seat].splice(idx, 1);
+      const simTrick = trick.map(t => ({ seat: t.seat, card: { ...t.card } }));
+      simTrick.push({ seat, card });
+
+      let tricksWon;
+      if (simTrick.length === 4) {
+        const win = trickLeader(simTrick, trump);
+        const winPt = sideOf(win.seat) === mySide ? 1 : 0;
+        if (simHands[win.seat].length === 0) {
+          tricksWon = winPt;
+        } else if (isEndgame) {
+          tricksWon = winPt + solveDDS(simHands, [], win.seat, trump, mySide, -1, 14, { nodes: 0, maxNodes: 2500 });
+        } else {
+          tricksWon = winPt + rolloutPlayout(simHands, [], win.seat, trump, mySide);
+        }
+      } else if (isEndgame) {
+        tricksWon = solveDDS(simHands, simTrick, lhoOf(seat), trump, mySide, -1, 14, { nodes: 0, maxNodes: 2500 });
+      } else {
+        tricksWon = rolloutPlayout(simHands, simTrick, lhoOf(seat), trump, mySide);
+      }
+
+      weightedTricks += tricksWon * w.weight;
+      totalWeight += w.weight;
+    }
+
+    let avg = totalWeight > 0 ? weightedTricks / totalWeight : 0;
+    if (isOpeningLead) {
+      avg += openingLeadBonus(card, hand, trump, partner, auction);
+    }
+
+    if (avg > bestScore) {
+      bestScore = avg;
+      bestCard = card;
+    }
+  }
+
+  return bestCard;
 }

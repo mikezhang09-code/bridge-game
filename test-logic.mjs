@@ -56,9 +56,17 @@ function stepHuman() {
   }
   if (st.phase === 'playing' && eng.isHuman(st.turn)) {
     const trump = st.contract.strain === 'NT' ? null : st.contract.strain;
-    const led = st.trick.length ? st.trick[0].card.suit : null;
-    const allowed = legalCards(st.hands[st.turn], led);
-    const card = chooseCard({ hand: allowed, trick: st.trick, trump, seat: st.turn });
+    const card = chooseCard({
+      hand: st.hands[st.turn],
+      trick: st.trick,
+      trump,
+      seat: st.turn,
+      dummy: st.dummy,
+      dummyHand: st.hands[st.dummy],
+      declarer: st.contract.declarer,
+      trickHistory: st.trickHistory,
+      auction: st.auction,
+    });
     eng.playCard(card);
     return true;
   }
